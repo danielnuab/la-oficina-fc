@@ -15,7 +15,13 @@ Web oficial y panel de asociados de **La Oficina Fútbol Club** (Yurimaguas, Lor
 
 ## Dónde se guardan los datos
 
-Por ahora el panel funciona en **modo local**: los datos se guardan en el navegador del dispositivo donde se registran (no en este repositorio). Descarga una copia de seguridad desde **Ajustes**. El siguiente paso es activar la sincronización en la nube para que todos entren desde su celular con los mismos datos.
+En la **nube del club (Firebase, plan gratuito Spark)**, proyecto `la-oficina-fc`:
+
+- **Authentication** (usuario y clave): cada cuenta usa un correo interno `usuario.xxxxxx@socios.laoficinafc.org.pe`; `accesos/{usuario}` traduce el usuario al correo. Las cuentas las crea un administrador desde Ajustes → Usuarios y accesos.
+- **Firestore** (región southamerica-west1, Santiago): `club/datos` (ajustes y asociados), `club/privado` (celulares, solo administradores), `jornadas`, `rifas`, `ventas` (números vendidos por talonario), `perfiles` (rol de cada cuenta), `bitacora` y `publico/web` (cumpleañeros activos, sin celulares, que lee la web sin iniciar sesión).
+- Las **reglas de seguridad** están en `firestore.rules` (copia de referencia; se publican en la consola de Firebase).
+- Funciona sin señal: los cambios quedan en el celular y se suben solos al volver la conexión.
+- El SDK de Firebase se descarga solo al entrar al panel (`js/nube.js`); la configuración web de Firebase es pública por diseño.
 
 ## Editar textos
 

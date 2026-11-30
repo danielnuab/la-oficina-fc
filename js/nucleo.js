@@ -103,60 +103,53 @@
   LO.ico = (n, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ""}</svg>`;
 
   /* ---------------- datos ---------------- */
+  // Los datos viven en la nube (Firebase). KEY es el antiguo "modo local": solo se lee para
+  // ofrecer subir a la nube lo que se guardó en un dispositivo antes de activarla.
   const KEY = "lofc-datos-v1", VERSION = 2;
-  // restos de la antigua demostración: se borran
   ["lofc-demo-v1", "lofc-modo"].forEach(k => localStorage.removeItem(k));
 
-  /* Cuenta del administrador del club. Viene en el código para que funcione en
-     cualquier dispositivo; solo se publica la huella PBKDF2 de la clave, nunca la clave. */
-  const ADMIN = { id: "adm-club", usuario: "admin", rol: "admin", asociadoId: null, debeCambiar: false,
-    sal: "7681ce42e96d3866348a1af4", hash: "c631d3930457cbbb7b734c178cde9ac522ad58f5ed063b3ca9db90b5896f04c5", creado: "2026-11-30T00:00:00.000Z" };
+  // configuración PÚBLICA de Firebase (la seguridad la dan las reglas de Firestore, no esta clave)
+  LO.FIREBASE = { apiKey: "AIzaSyA8DcmVm4qL7fsa94nID1uanaLHVMdbVgQ", projectId: "la-oficina-fc" };
 
   const semillaAsociado = s => ({ id: s.id, semilla: s.id, nombre: s.nombre, apodo: s.apodo || "", dorsal: s.dorsal || "", celular: "", cumple: s.cumple || "", cargo: s.cargo || "", activo: s.activo !== false, alta: LO.CLUB.fundacion });
   const semillaAsociados = () => (LO.ASOCIADOS || []).map(semillaAsociado);
 
-  /* La lista oficial (LO.ASOCIADOS) puede cambiar con el tiempo. Cada dispositivo guarda
-     la última versión que vio ("semillaVista") y, al cargar, aplica SOLO lo que cambió en
-     la lista oficial desde entonces: lo que el administrador editó en su equipo se respeta. */
+  /* La lista oficial (LO.ASOCIADOS) puede cambiar con el tiempo. Los datos guardan la última
+     versión que vieron ("semillaVista") y, al cargar, se aplica SOLO lo que cambió en la lista
+     oficial desde entonces: lo que el administrador editó en el panel se respeta. */
   const CAMPOS_SEMILLA = ["nombre", "apodo", "cumple", "dorsal", "cargo", "activo"];
   const vistaDe = x => ({ nombre: x.nombre, apodo: x.apodo || "", cumple: x.cumple || "", dorsal: x.dorsal || "", cargo: x.cargo || "", activo: x.activo !== false });
-  // lo que publicó la primera versión (30/11/2026), para los equipos que la vieron sin guardar "semillaVista"
+  // lo que publicó la primera versión (30/11/2026), para datos que la vieron sin guardar "semillaVista"
   const CAMBIOS_DESDE_V1 = { s45: { activo: true }, s46: { activo: true } };
   function sincronizarSemilla(d) {
     const vista = d.semillaVista || Object.fromEntries((LO.ASOCIADOS || []).map(x => [x.id, { ...vistaDe(x), ...(CAMBIOS_DESDE_V1[x.id] || {}) }]));
-    let cambio = !d.semillaVista;
     (LO.ASOCIADOS || []).forEach(x => {
       const nueva = vistaDe(x), antes = vista[x.id];
       const a = d.asociados.find(y => y.semilla === x.id);
-      if (!a) { if (!antes) { d.asociados.push(semillaAsociado(x)); cambio = true; } }
-      else if (antes) CAMPOS_SEMILLA.forEach(k => { if (antes[k] !== nueva[k]) { a[k] = nueva[k]; cambio = true; } });
-      if (!antes || CAMPOS_SEMILLA.some(k => antes[k] !== nueva[k])) cambio = true;
+      if (!a) { if (!antes) d.asociados.push(semillaAsociado(x)); }
+      else if (antes) CAMPOS_SEMILLA.forEach(k => { if (antes[k] !== nueva[k]) a[k] = nueva[k]; });
       vista[x.id] = nueva;
     });
     d.semillaVista = vista;
-    return cambio;
   }
 
   LO.vacio = () => {
     const d = {
       v: VERSION, creado: new Date().toISOString(),
       club: { metaCampus: 100000, cuotaRifa: 20, precioRifa: 5 },
-      usuarios: [{ ...ADMIN }], asociados: semillaAsociados(), jornadas: [], rifas: [], bitacora: []
+      usuarios: [], asociados: semillaAsociados(), jornadas: [], rifas: [], bitacora: []
     };
     d.semillaVista = Object.fromEntries((LO.ASOCIADOS || []).map(x => [x.id, vistaDe(x)]));
     return d;
   };
 
-  function migrar(d) {
+  // pone al día un conjunto de datos (de la nube, de una copia o del antiguo modo local)
+  LO.migrarDatos = d => {
     const base = LO.vacio();
     d.club = Object.assign({}, base.club, d.club || {});
     ["usuarios", "asociados", "jornadas", "rifas", "bitacora"].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
     if (!(d.v >= 2)) {
-      // 1) se anulan las cuentas de administrador creadas desde la antigua pantalla abierta
-      //    "Configura el panel"; las de asociado que dio un administrador se conservan.
-      d.usuarios = d.usuarios.filter(u => u.rol !== "admin" && u.asociadoId && !u.claveDemo);
-      // 2) la lista real de asociados reemplaza a la semilla anterior (solo la Junta),
-      //    sin perder los registros: si el nombre coincide, se conserva su id.
+      // datos de la primera semana (solo la Junta): la lista real los reemplaza conservando ids
       const clave = n => U.normal(n).replace(/[^a-z]/g, "");
       LO.ASOCIADOS.forEach(s => {
         const ya = d.asociados.find(a => !a.semilla && clave(a.nombre) === clave(s.nombre));
@@ -165,89 +158,58 @@
       });
       d.semillaVista = Object.fromEntries(LO.ASOCIADOS.map(x => [x.id, vistaDe(x)]));
       d.v = VERSION;
-      d._cambio = true;
     }
-    if (sincronizarSemilla(d)) d._cambio = true;
-    if (!d.usuarios.some(u => u.id === ADMIN.id)) { d.usuarios.unshift({ ...ADMIN }); d._cambio = true; }
+    sincronizarSemilla(d);
     return d;
-  }
+  };
+
+  // datos que quedaron en ESTE dispositivo del antiguo modo local (si tienen algo que valga subir)
+  LO.datosLocales = () => {
+    let d;
+    try { d = JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; }
+    if (!d || !Array.isArray(d.asociados)) return null;
+    LO.migrarDatos(d);
+    const semilla = new Map((LO.ASOCIADOS || []).map(x => [x.id, vistaDe(x)]));
+    const editados = d.asociados.filter(a => { const s = semilla.get(a.semilla); return !s || a.celular || CAMPOS_SEMILLA.some(k => (k === "activo" ? a.activo !== false : (a[k] || "")) !== s[k]); }).length;
+    const partes = [];
+    if (d.jornadas.length) partes.push(`${d.jornadas.length} ${d.jornadas.length === 1 ? "jornada" : "jornadas"}`);
+    if (d.rifas.length) partes.push(`${d.rifas.length} ${d.rifas.length === 1 ? "rifa" : "rifas"}`);
+    if (editados) partes.push(`${editados} ${editados === 1 ? "cambio" : "cambios"} en asociados`);
+    return partes.length ? { datos: d, resumen: partes.join(", ") } : null;
+  };
 
   const Store = LO.Store = {
-    modo: "real",
-    data: null,
+    modo: "nube",
+    data: LO.vacio(),
     _subs: [],
-    key() { return KEY; },
-    cargar() {
-      const raw = localStorage.getItem(KEY);
-      if (raw) { try { this.data = migrar(JSON.parse(raw)); if (this.data._cambio) { delete this.data._cambio; this.guardar(true); } } catch { this.data = null; } }
-      if (!this.data) { this.data = LO.vacio(); this.guardar(true); }
-      return this.data;
-    },
+    cargar() { return this.data; },
     guardar(silencioso) {
       this.data.actualizado = new Date().toISOString();
-      try { localStorage.setItem(this.key(), JSON.stringify(this.data)); }
-      catch (e) { LO.toast("No se pudo guardar en este dispositivo: " + e.message, "error"); }
+      if (LO.Nube) LO.Nube.guardar();
       if (!silencioso) this._subs.forEach(f => f());
     },
     on(f) { this._subs.push(f); },
     registrar(accion) {
       const u = LO.Auth.usuario();
-      this.data.bitacora.unshift({ f: new Date().toISOString(), u: u ? u.usuario : "-", a: accion });
-      this.data.bitacora = this.data.bitacora.slice(0, 300);
+      const e = { f: new Date().toISOString(), u: u ? u.usuario : "-", a: accion };
+      this.data.bitacora.unshift(e);
+      this.data.bitacora = this.data.bitacora.slice(0, 60);
+      if (LO.Nube) LO.Nube.anotar(e);
     },
-    reemplazar(nuevo) { this.data = migrar(nuevo); delete this.data._cambio; this.guardar(); },
+    reemplazar(nuevo) { return LO.Nube.reemplazar(nuevo).then(() => this._subs.forEach(f => f())); },
     asociado(id) { return this.data.asociados.find(a => a.id === id); },
     activos() { return this.data.asociados.filter(a => a.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, "es")); }
   };
 
-  // si otra pestaña cambia los datos, refrescamos
-  window.addEventListener("storage", e => {
-    if (e.key === Store.key()) { Store.data = null; Store.cargar(); Store._subs.forEach(f => f()); }
-  });
-
-  /* ---------------- sesión ---------------- */
-  const KEY_SES = "lofc-sesion";
-  async function derivar(clave, sal) {
-    const enc = new TextEncoder();
-    const k = await crypto.subtle.importKey("raw", enc.encode(clave), "PBKDF2", false, ["deriveBits"]);
-    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(sal), iterations: 120000 }, k, 256);
-    return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, "0")).join("");
-  }
+  /* ---------------- sesión (Firebase Authentication, en js/nube.js) ---------------- */
+  // el módulo de la nube (y el SDK de Firebase) se descarga solo al entrar al panel
+  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=4", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
   const Auth = LO.Auth = {
-    async crear({ usuario, clave, rol, asociadoId = null, debeCambiar = false }) {
-      usuario = U.normal(usuario).replace(/\s+/g, "");
-      if (Store.data.usuarios.some(u => u.usuario === usuario)) throw new Error("Ese usuario ya existe.");
-      const sal = U.uid() + U.uid();
-      const u = { id: U.uid(), usuario, sal, hash: await derivar(clave, sal), rol, asociadoId, debeCambiar, creado: new Date().toISOString() };
-      Store.data.usuarios.push(u);
-      return u;
-    },
-    async ingresar(usuario, clave) {
-      const u = Store.data.usuarios.find(x => x.usuario === U.normal(usuario).replace(/\s+/g, ""));
-      if (!u) return null;
-      const ok = !!u.hash && (await derivar(clave, u.sal)) === u.hash;
-      if (!ok) return null;
-      sessionStorage.setItem(KEY_SES, JSON.stringify({ id: u.id, modo: Store.modo }));
-      return u;
-    },
-    async cambiarClave(u, nueva) {
-      u.sal = U.uid() + U.uid(); u.hash = await derivar(nueva, u.sal); u.debeCambiar = false;
-      Store.guardar();
-    },
-    salir() { sessionStorage.removeItem(KEY_SES); },
-    esCuentaClub(u) { return !!u && u.id === ADMIN.id; },
-    usuario() {
-      try {
-        const s = JSON.parse(sessionStorage.getItem(KEY_SES) || "null");
-        if (!s || s.modo !== Store.modo) return null;
-        return Store.data.usuarios.find(u => u.id === s.id) || null;
-      } catch { return null; }
-    },
+    usuario() { return (LO.Nube && LO.Nube.perfil) || null; },
     esAdmin() { const u = this.usuario(); return !!u && u.rol === "admin"; },
-    claveTemporal() {
-      const abc = "abcdefghjkmnpqrstuvwxyz23456789";
-      return Array.from({ length: 7 }, () => abc[U.azar(abc.length)]).join("");
-    }
+    esCuentaClub(u) { return !!u && u.usuario === "admin"; },
+    async ingresar(usuario, clave) { await LO.nube(); return LO.Nube.ingresar(usuario, clave); },
+    salir() { return LO.Nube ? LO.Nube.salir() : Promise.resolve(); }
   };
 
   /* ---------------- avisos y ventanas ---------------- */
@@ -310,6 +272,11 @@
     if (h.startsWith("#/panel") || h.startsWith("#/ingresar")) {
       sitio.hidden = true; app.hidden = false;
       document.body.classList.add("modo-app");
+      if (!LO.Nube || !LO.Nube.listo) {
+        LO.Panel.conectando();
+        LO.nube().then(() => { if ((location.hash || "").match(/^#\/(panel|ingresar)/)) LO.enrutar(); }).catch(() => LO.Panel.sinConexion());
+        return;
+      }
       if (h.startsWith("#/ingresar") || !Auth.usuario()) return LO.Panel.login();
       const [, , seccion = "inicio", param] = h.split("/");
       LO.Panel.mostrar(seccion, param ? decodeURIComponent(param) : null);

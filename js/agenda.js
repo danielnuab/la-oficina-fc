@@ -122,9 +122,28 @@
   };
 
   /* ---------------- cumpleañeros del mes ---------------- */
+  // La lista pública (activos, sin celulares) la publica el panel en la nube (publico/web);
+  // se lee sin iniciar sesión con la API REST de Firestore. Si no responde, se usa la del código.
+  G.publicos = null;
+  const valor = v => v == null ? null : "stringValue" in v ? v.stringValue : "integerValue" in v ? +v.integerValue : "doubleValue" in v ? v.doubleValue
+    : "booleanValue" in v ? v.booleanValue : "mapValue" in v ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, valor(x)]))
+    : "arrayValue" in v ? (v.arrayValue.values || []).map(valor) : null;
+  G.cargarPublicos = async () => {
+    try {
+      const f = LO.FIREBASE;
+      const r = await fetch(`https://firestore.googleapis.com/v1/projects/${f.projectId}/databases/(default)/documents/publico/web?key=${f.apiKey}`, { cache: "no-store" });
+      if (!r.ok) return false;
+      const j = await r.json();
+      const lista = valor((j.fields || {}).cumples);
+      if (!Array.isArray(lista)) return false;
+      G.publicos = lista.map(x => ({ ...x, activo: true }));
+      return true;
+    } catch { return false; }
+  };
+  const fuente = () => G.publicos || Store.activos();
   G.cumplesDelMes = ym => {
     const m = +ym.slice(5, 7);
-    return Store.activos().map(a => ({ a, md: U.cumpleMD(a.cumple) })).filter(x => x.md && x.md[0] === m).sort((x, y) => x.md[1] - y.md[1] || x.a.nombre.localeCompare(y.a.nombre, "es"));
+    return fuente().map(a => ({ a, md: U.cumpleMD(a.cumple) })).filter(x => x.md && x.md[0] === m).sort((x, y) => x.md[1] - y.md[1] || x.a.nombre.localeCompare(y.a.nombre, "es"));
   };
   let mesVista = null;
   G.pintarCumples = cont => {

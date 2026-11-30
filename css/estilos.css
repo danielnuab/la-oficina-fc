@@ -986,3 +986,14 @@ mark { background: rgba(233, 185, 73, .35); color: #fff; border-radius: 3px; pad
   .usuarios-tarjeta .acciones-cab { width: 100%; }
   .usuarios-tarjeta .acciones-cab .btn { flex: 1; }
 }
+
+/* ---------- nube: conexión y señal ---------- */
+.ingreso-caja.conectando .giro { margin: 0 auto 18px; }
+.ingreso-caja.centro .ingreso-mini { margin-inline: auto; }
+.aviso-nube { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 12px; background: rgba(91, 156, 240, .08); border: 1px solid rgba(91, 156, 240, .25); color: #b9d4f8; font-size: .84rem; }
+.aviso-nube .ico { color: var(--info); margin-top: 2px; }
+.modo-chip .mc-sin, .chip-sin-senal { display: none; }
+body.sin-senal .modo-chip .mc-nube { display: none; }
+body.sin-senal .modo-chip .mc-sin { display: inline; }
+body.sin-senal .modo-chip { color: var(--warn); border-color: rgba(242, 169, 59, .35); }
+body.sin-senal .chip-sin-senal { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; margin-right: 10px; padding: 4px 10px; border-radius: 999px; font-size: .72rem; font-weight: 800; color: var(--warn); background: rgba(242, 169, 59, .12); }

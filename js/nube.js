@@ -1,0 +1,350 @@
+/* =========================================================
+   La Oficina FC — nube (Firebase: Authentication + Firestore)
+   El panel sigue trabajando con LO.Store.data en memoria;
+   este módulo lo llena desde la nube, escucha los cambios en
+   tiempo real y sube solo lo que cambió. Funciona sin señal:
+   los cambios quedan en el celular y se suben al volver.
+   ========================================================= */
+import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import {
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword,
+  updatePassword, reauthenticateWithCredential, EmailAuthProvider, setPersistence, inMemoryPersistence
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
+  doc, getDoc, onSnapshot, collection, query, orderBy, limit, writeBatch, updateDoc, setDoc
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+// Configuración PÚBLICA de la app web (no es secreta: la seguridad la dan las reglas de Firestore)
+const CONFIG = {
+  apiKey: "AIzaSyA8DcmVm4qL7fsa94nID1uanaLHVMdbVgQ",
+  authDomain: "la-oficina-fc.firebaseapp.com",
+  projectId: "la-oficina-fc",
+  storageBucket: "la-oficina-fc.firebasestorage.app",
+  messagingSenderId: "992520613848",
+  appId: "1:992520613848:web:eaa4a7468d0e42521dccad"
+};
+const DOMINIO_CUENTAS = "socios.laoficinafc.org.pe"; // correos internos, nadie los usa para escribir
+
+const { U, Store } = LO;
+const app = initializeApp(CONFIG);
+const auth = getAuth(app);
+let db;
+try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch { db = initializeFirestore(app, { localCache: memoryLocalCache() }); }
+
+/* ---------------- utilidades ---------------- */
+const canon = v => {
+  if (Array.isArray(v)) return "[" + v.map(canon).join(",") + "]";
+  if (v && typeof v === "object") return "{" + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}";
+  return JSON.stringify(v === undefined ? null : v);
+};
+const limpio = v => JSON.parse(JSON.stringify(v ?? null));
+const reemplazarEnSitio = (viejo, nuevo) => { Object.keys(viejo).forEach(k => { if (!(k in nuevo)) delete viejo[k]; }); Object.assign(viejo, nuevo); return viejo; };
+const sufijo = () => Math.random().toString(36).slice(2, 8);
+const normalUsuario = u => U.normal(u).replace(/\s+/g, "");
+
+/* ---------------- estado ---------------- */
+const N = LO.Nube = { listo: false, perfil: null, usuarioFb: null, enLinea: navigator.onLine };
+const espejo = new Map();        // ruta → contenido canónico de lo último sabido en la nube
+const partes = { datos: null, privado: null, jornadas: new Map(), rifas: new Map(), ventas: new Map(), perfiles: new Map(), bitacora: [] };
+let escuchas = [], pendientesBitacora = [], avisar = null;
+
+const esAdmin = () => !!N.perfil && N.perfil.rol === "admin";
+const mapearPerfil = (uid, d) => ({ id: uid, usuario: d.usuario, rol: d.rol, asociadoId: d.asociadoId || null, debeCambiar: !!d.debeCambiar, creado: d.creado || "" });
+
+/* ---------- de Store.data a documentos de la nube ---------- */
+function construirDocs(d) {
+  const docs = new Map();
+  const asociados = (d.asociados || []).map(a => { const { celular, ...resto } = a; return resto; });
+  const celulares = {};
+  (d.asociados || []).forEach(a => { if (a.celular) celulares[a.id] = a.celular; });
+  docs.set("club/datos", limpio({ v: d.v || 2, club: d.club, asociados, semillaVista: d.semillaVista || {} }));
+  docs.set("club/privado", limpio({ celulares }));
+  docs.set("publico/web", limpio({ cumples: (d.asociados || []).filter(a => a.activo && a.cumple).map(a => ({ id: a.id, nombre: a.nombre, apodo: a.apodo || "", cumple: a.cumple, dorsal: a.dorsal || "", cargo: a.cargo || "" })) }));
+  (d.jornadas || []).forEach(j => docs.set("jornadas/" + j.id, limpio(j)));
+  (d.rifas || []).forEach(r => {
+    const { numeros, ...meta } = r;
+    docs.set("rifas/" + r.id, limpio(meta));
+    const porDueno = {};
+    Object.entries(numeros || {}).forEach(([n, x]) => {
+      const dueno = Object.entries(r.talonarios || {}).find(([, t]) => +n >= t.desde && +n <= t.hasta);
+      const k = dueno ? dueno[0] : "_sin";
+      (porDueno[k] ||= {})[n] = x;
+    });
+    Object.entries(porDueno).forEach(([k, nums]) => docs.set(`ventas/${r.id}__${k}`, limpio({ rifa: r.id, asociado: k === "_sin" ? null : k, numeros: nums })));
+  });
+  return docs;
+}
+function puedeEscribir(ruta) {
+  if (esAdmin()) return true;
+  const mio = N.perfil && N.perfil.asociadoId;
+  return !!mio && ruta.startsWith("ventas/") && ruta.endsWith("__" + mio);
+}
+const TIPOS_ESCRIBIBLES = ["club/", "publico/", "jornadas/", "rifas/", "ventas/"];
+
+/* ---------- subir lo que cambió ---------- */
+let subiendo = null;
+N.guardar = () => {
+  if (!N.perfil || !N.listo) return;
+  clearTimeout(subiendo);
+  subiendo = setTimeout(subir, 60); // agrupa varios guardar() seguidos
+};
+// refleja un documento (recibido o recién escrito) en las partes con las que se arma Store.data
+function aplicarParte(ruta, data) {
+  const [col, id] = ruta.split("/");
+  if (ruta === "club/datos") partes.datos = data;
+  else if (ruta === "club/privado") partes.privado = data;
+  else if (col === "jornadas" || col === "rifas" || col === "ventas") { if (data) partes[col].set(id, { ...data, id: data.id || id }); else partes[col].delete(id); }
+  else if (col === "perfiles") { if (data) partes.perfiles.set(id, mapearPerfil(id, data)); else partes.perfiles.delete(id); }
+}
+async function subir() {
+  clearTimeout(subiendo); subiendo = null;
+  const docs = construirDocs(Store.data);
+  const ops = [];
+  docs.forEach((data, ruta) => {
+    const c = canon(data);
+    if (espejo.get(ruta) !== c && puedeEscribir(ruta)) { ops.push(["set", ruta, data]); espejo.set(ruta, c); aplicarParte(ruta, data); }
+  });
+  [...espejo.keys()].forEach(ruta => {
+    if (!docs.has(ruta) && TIPOS_ESCRIBIBLES.some(t => ruta.startsWith(t)) && puedeEscribir(ruta)) { ops.push(["del", ruta]); espejo.delete(ruta); aplicarParte(ruta, null); }
+  });
+  pendientesBitacora.splice(0).forEach(b => ops.push(["set", "bitacora/" + Date.now().toString(36) + sufijo(), b]));
+  for (let i = 0; i < ops.length; i += 400) {
+    const lote = writeBatch(db);
+    ops.slice(i, i + 400).forEach(([tipo, ruta, data]) => tipo === "set" ? lote.set(doc(db, ruta), data) : lote.delete(doc(db, ruta)));
+    lote.commit().catch(err => { console.error(err); LO.toast("No se pudo guardar en la nube: " + (err.code === "permission-denied" ? "sin permiso para ese cambio" : err.message), "error"); });
+  }
+}
+N.anotar = entrada => { if (N.perfil) pendientesBitacora.push({ ...entrada, uid: N.perfil.id }); };
+
+/* ---------- armar Store.data con lo que llega de la nube ---------- */
+function ensamblar() {
+  const d = Store.data;
+  if (partes.datos) {
+    d.v = partes.datos.v || 2;
+    d.club = Object.assign(d.club || {}, partes.datos.club || {});
+    d.semillaVista = partes.datos.semillaVista || {};
+    const cel = (partes.privado && partes.privado.celulares) || {};
+    const nuevos = (partes.datos.asociados || []).map(a => ({ ...a, celular: cel[a.id] || "" }));
+    const porId = new Map((d.asociados || []).map(a => [a.id, a]));
+    d.asociados = nuevos.map(a => porId.has(a.id) ? reemplazarEnSitio(porId.get(a.id), a) : a);
+  }
+  const sincronizarLista = (lista, mapa, armar) => {
+    const porId = new Map((lista || []).map(x => [x.id, x]));
+    return [...mapa.values()].map(x => { const nuevo = armar(x); return porId.has(nuevo.id) ? reemplazarEnSitio(porId.get(nuevo.id), nuevo) : nuevo; });
+  };
+  d.jornadas = sincronizarLista(d.jornadas, partes.jornadas, j => ({ ...j })).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  d.rifas = sincronizarLista(d.rifas, partes.rifas, r => {
+    const numeros = {};
+    partes.ventas.forEach(v => { if (v.rifa === r.id) Object.assign(numeros, v.numeros || {}); });
+    return { ...r, numeros };
+  }).sort((a, b) => String(a.creado || a.mes || "").localeCompare(String(b.creado || b.mes || "")));
+  d.usuarios = [...partes.perfiles.values()];
+  d.bitacora = partes.bitacora;
+}
+function programarAviso() {
+  if (avisar) return;
+  avisar = requestAnimationFrame(() => { avisar = null; if (subiendo) subir(); ensamblar(); Store._subs.forEach(f => f()); });
+}
+// aplica un documento recibido; devuelve true si cambió respecto de lo último sabido
+function recibir(ruta, data) {
+  if (subiendo) subir(); // primero se sube lo pendiente de este equipo, para no pisarlo
+  aplicarParte(ruta, data);
+  const c = data ? canon(data) : null;
+  if (c === null) { if (!espejo.has(ruta)) return false; espejo.delete(ruta); return true; }
+  if (espejo.get(ruta) === c) return false;
+  espejo.set(ruta, c); return true;
+}
+
+/* ---------- escuchar la nube ---------- */
+function escuchar() {
+  dejarDeEscuchar();
+  const esperas = [];
+  const primera = () => { let r; esperas.push(new Promise(x => { r = x; setTimeout(x, 9000); })); let hecho = false; return () => { if (!hecho) { hecho = true; r(); } }; };
+  const alDoc = ruta => {
+    const lista = primera();
+    escuchas.push(onSnapshot(doc(db, ruta), s => { if (recibir(ruta, s.exists() ? s.data() : null)) programarAviso(); lista(); }, err => { console.warn(ruta, err.code); lista(); }));
+  };
+  const alColeccion = (nombre, q) => {
+    const lista = primera();
+    escuchas.push(onSnapshot(q || collection(db, nombre), s => {
+      let cambio = false;
+      s.docChanges().forEach(ch => {
+        const ruta = nombre + "/" + ch.doc.id;
+        const data = ch.type === "removed" ? null : ch.doc.data();
+        if (recibir(ruta, data)) cambio = true;
+      });
+      if (cambio) programarAviso();
+      lista();
+    }, err => { console.warn(nombre, err.code); lista(); }));
+  };
+  alDoc("club/datos");
+  alColeccion("jornadas");
+  alColeccion("rifas");
+  alColeccion("ventas");
+  if (esAdmin()) {
+    alDoc("club/privado");
+    alColeccion("perfiles");
+    const lista = primera();
+    escuchas.push(onSnapshot(query(collection(db, "bitacora"), orderBy("f", "desc"), limit(60)), s => {
+      partes.bitacora = s.docs.map(x => x.data()); programarAviso(); lista();
+    }, () => lista()));
+  } else partes.perfiles.set(N.perfil.id, N.perfil);
+  return Promise.all(esperas);
+}
+function dejarDeEscuchar() { escuchas.forEach(f => f()); escuchas = []; }
+function reiniciarEstado() {
+  dejarDeEscuchar(); espejo.clear(); pendientesBitacora = [];
+  partes.datos = partes.privado = null; ["jornadas", "rifas", "ventas", "perfiles"].forEach(k => partes[k].clear()); partes.bitacora = [];
+  Store.data = LO.vacio();
+}
+
+/* ---------- primera carga de un administrador ---------- */
+async function prepararDatosAdmin() {
+  if (!partes.datos) {
+    // la nube está vacía: se arranca con la lista oficial o con los datos del modo local de este equipo
+    const local = LO.datosLocales();
+    let base = LO.vacio();
+    if (local && await LO.confirmar("Subir los datos de este equipo", `Este dispositivo tiene datos del modo local (${local.resumen}). ¿Quieres que sean el punto de partida en la nube?`, "Sí, subirlos", "btn-rojo")) { base = local.datos; localStorage.setItem("lofc-importado", "1"); }
+    base.usuarios = []; base.bitacora = [];
+    reemplazarEnSitio(Store.data, base);
+    Store.registrar("Activó el panel en la nube");
+    N.listo = true; await subir(); return;
+  }
+  ensamblar();
+  // aplicar cambios de la lista oficial (LO.ASOCIADOS) que aún no estén en la nube
+  const antes = canon(Store.data.asociados);
+  LO.migrarDatos(Store.data);
+  if (canon(Store.data.asociados) !== antes) { N.listo = true; await subir(); }
+}
+
+async function cargarPerfil(user) {
+  const s = await getDoc(doc(db, "perfiles", user.uid));
+  if (!s.exists()) return null;
+  return mapearPerfil(user.uid, s.data());
+}
+async function entrar(user) {
+  const perfil = await cargarPerfil(user).catch(() => null);
+  if (!perfil) { await signOut(auth); return null; }
+  reiniciarEstado();
+  N.perfil = perfil; N.usuarioFb = user;
+  await escuchar();
+  if (esAdmin()) await prepararDatosAdmin(); else ensamblar();
+  N.listo = true;
+  Store._subs.forEach(f => f());
+  if (esAdmin()) setTimeout(ofrecerImportacion, 1200);
+  return perfil;
+}
+
+/* ---------- arranque ---------- */
+N.iniciar = () => N._inicio ||= new Promise(res => {
+  const off = onAuthStateChanged(auth, async user => {
+    off();
+    if (user) { try { await entrar(user); } catch (e) { console.error(e); } }
+    N.listo = true;
+    res();
+  });
+});
+
+/* ---------------- sesiones y cuentas ---------------- */
+N.ingresar = async (usuario, clave) => {
+  usuario = normalUsuario(usuario);
+  if (!usuario) return null;
+  let acc;
+  try { acc = await getDoc(doc(db, "accesos", usuario)); } catch { throw new Error("Sin conexión: no se pudo verificar el usuario"); }
+  if (!acc.exists()) return null;
+  try { const cred = await signInWithEmailAndPassword(auth, acc.data().email, clave); return await entrar(cred.user); }
+  catch (e) { if (e.code === "auth/too-many-requests") throw new Error("Demasiados intentos. Espera unos minutos y vuelve a probar."); if (e.code === "auth/network-request-failed") throw new Error("Sin conexión a internet"); return null; }
+};
+N.salir = async () => { reiniciarEstado(); N.perfil = null; N.usuarioFb = null; await signOut(auth).catch(() => {}); };
+
+async function crearCuentaAuth(usuario, clave) {
+  const email = `${usuario}.${sufijo()}@${DOMINIO_CUENTAS}`;
+  const sec = initializeApp(CONFIG, "alta-" + Date.now());
+  try {
+    const a2 = getAuth(sec);
+    await setPersistence(a2, inMemoryPersistence);
+    const cred = await createUserWithEmailAndPassword(a2, email, clave);
+    await signOut(a2);
+    return { uid: cred.user.uid, email };
+  } finally { deleteApp(sec).catch(() => {}); }
+}
+N.crearUsuario = async ({ usuario, rol, asociadoId }) => {
+  usuario = normalUsuario(usuario);
+  if ((await getDoc(doc(db, "accesos", usuario))).exists()) throw new Error(`El usuario "${usuario}" ya existe`);
+  const clave = Auth_claveTemporal();
+  const { uid, email } = await crearCuentaAuth(usuario, clave);
+  const lote = writeBatch(db);
+  lote.set(doc(db, "perfiles", uid), { usuario, rol, asociadoId: asociadoId || null, debeCambiar: true, creado: new Date().toISOString() });
+  lote.set(doc(db, "accesos", usuario), { email, uid });
+  await lote.commit();
+  return { usuario, clave };
+};
+N.restablecer = async u => {
+  const clave = Auth_claveTemporal();
+  const { uid, email } = await crearCuentaAuth(u.usuario, clave);
+  const lote = writeBatch(db);
+  lote.delete(doc(db, "perfiles", u.id));
+  lote.set(doc(db, "perfiles", uid), { usuario: u.usuario, rol: u.rol, asociadoId: u.asociadoId || null, debeCambiar: true, creado: u.creado || new Date().toISOString() });
+  lote.set(doc(db, "accesos", u.usuario), { email, uid });
+  await lote.commit();
+  return { usuario: u.usuario, clave };
+};
+N.cambiarRol = (u, rol) => updateDoc(doc(db, "perfiles", u.id), { rol });
+N.quitar = u => { const lote = writeBatch(db); lote.delete(doc(db, "perfiles", u.id)); lote.delete(doc(db, "accesos", u.usuario)); return lote.commit(); };
+N.cambiarMiClave = async (nueva, actual) => {
+  const user = auth.currentUser;
+  if (!user) throw new Error("La sesión expiró: vuelve a entrar");
+  try { await updatePassword(user, nueva); }
+  catch (e) {
+    if (e.code !== "auth/requires-recent-login") throw new Error(e.code === "auth/weak-password" ? "La clave es muy débil: usa al menos 6 caracteres" : e.message);
+    if (!actual) { const err = new Error("Escribe tu clave actual para confirmar el cambio"); err.code = "pide-actual"; throw err; }
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, actual)).catch(() => { throw new Error("La clave actual no es correcta"); });
+    await updatePassword(user, nueva);
+  }
+  if (N.perfil.debeCambiar) { await updateDoc(doc(db, "perfiles", N.perfil.id), { debeCambiar: false }); N.perfil.debeCambiar = false; }
+};
+function Auth_claveTemporal() {
+  const abc = "abcdefghjkmnpqrstuvwxyz23456789";
+  return Array.from({ length: 10 }, () => abc[U.azar(abc.length)]).join("");
+}
+
+/* ---------- restaurar copia y subir datos del modo local ---------- */
+N.reemplazar = nuevo => { const base = LO.migrarDatos(nuevo); base.usuarios = []; base.bitacora = []; reemplazarEnSitio(Store.data, base); return subir(); };
+async function ofrecerImportacion() {
+  if (localStorage.getItem("lofc-importado")) return;
+  const local = LO.datosLocales();
+  if (!local) return;
+  const ok = await LO.confirmar("Datos del modo local", `Este dispositivo tiene datos que se guardaron antes de activar la nube (${local.resumen}). ¿Los subo a la nube? Se agregan sin borrar nada de lo que ya hay.`, "Subir a la nube", "btn-rojo");
+  localStorage.setItem("lofc-importado", "1");
+  if (!ok) return;
+  N.importarLocal(local.datos);
+  LO.toast("Datos del modo local subidos a la nube");
+}
+N.importarLocal = d => {
+  const S = Store.data;
+  const semilla = new Map((LO.ASOCIADOS || []).map(s => [s.id, s]));
+  const CAMPOS = ["nombre", "apodo", "cumple", "dorsal", "cargo", "activo", "celular"];
+  (d.asociados || []).forEach(a => {
+    const en = S.asociados.find(x => x.id === a.id || (a.semilla && x.semilla === a.semilla));
+    if (!en) { S.asociados.push(a); return; }
+    const s = semilla.get(a.semilla || a.id);
+    CAMPOS.forEach(k => {
+      const orig = s ? (k === "activo" ? s.activo !== false : (s[k] || "")) : undefined;
+      const val = k === "activo" ? a.activo !== false : (a[k] || "");
+      if (k === "celular" ? (val && !en.celular) : (s ? val !== orig : false)) en[k] = val; // solo lo que se editó en este equipo
+    });
+  });
+  (d.jornadas || []).forEach(j => { if (!S.jornadas.some(x => x.id === j.id)) S.jornadas.push(j); });
+  (d.rifas || []).forEach(r => { if (!S.rifas.some(x => x.id === r.id)) S.rifas.push(r); });
+  Store.registrar("Subió a la nube los datos del modo local de un dispositivo");
+  return subir();
+};
+
+/* ---------- conexión ---------- */
+addEventListener("online", () => { N.enLinea = true; document.body.classList.remove("sin-senal"); });
+addEventListener("offline", () => { N.enLinea = false; document.body.classList.add("sin-senal"); });
+if (!navigator.onLine) document.body.classList.add("sin-senal");
+
+export const listo = N.iniciar();

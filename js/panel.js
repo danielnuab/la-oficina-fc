@@ -25,6 +25,22 @@
   const saludo = () => { const h = new Date().getHours(); return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches"; };
   const nombreUsuario = u => { const a = u && Store.asociado(u.asociadoId); return a ? U.primerNombre(a.nombre) : (u ? (u.rol === "admin" ? "Administrador" : u.usuario) : ""); };
 
+  /* ---------------- conexión con la nube ---------------- */
+  P.conectando = () => {
+    U.$("#app").innerHTML = `<div class="ingreso solo"><div class="ingreso-panel"><div class="ingreso-caja centro conectando">
+      <img src="assets/escudo-claro.png" alt="" class="ingreso-mini"><span class="giro" aria-hidden="true"></span>
+      <p class="ceja">Panel de asociados</p><h1>Conectando…</h1><p class="sub">Abriendo la nube del club.</p></div></div></div>`;
+  };
+  P.sinConexion = () => {
+    U.$("#app").innerHTML = `<div class="ingreso solo"><div class="ingreso-panel"><div class="ingreso-caja centro">
+      <img src="assets/escudo-claro.png" alt="" class="ingreso-mini">
+      <p class="ceja">Sin conexión</p><h1>No se pudo abrir el panel</h1>
+      <p class="sub">La primera vez que entras en un celular hace falta internet. Revisa tu señal y vuelve a intentar.</p>
+      <button class="btn btn-rojo btn-bloque" data-reintentar>${ico("refresh")}<span>Reintentar</span></button>
+      <a class="volver" href="#/">${ico("chevL")} Volver a la web</a></div></div></div>`;
+    U.$("#app").onclick = e => { if (e.target.closest("[data-reintentar]")) LO.enrutar(); };
+  };
+
   /* ---------------- ingreso ---------------- */
   P.login = () => {
     const app = U.$("#app");
@@ -54,7 +70,7 @@
               </form>
               <p class="mini centro">Las cuentas las crea la Junta Directiva. ¿Olvidaste tu clave? Pídele al administrador que la restablezca.</p>
           </div>
-          <p class="ingreso-pie">${ico("phone")} Modo local: los datos se guardan en este dispositivo.</p>
+          <p class="ingreso-pie">${ico("cloud")} Panel en la nube: entra desde cualquier celular.</p>
         </div>
       </div>`;
 
@@ -68,11 +84,14 @@
       e.preventDefault();
       const f = new FormData(fl);
       const btn = fl.querySelector("button[type=submit]"); btn.disabled = true;
-      const u = await Auth.ingresar(f.get("u"), f.get("c"));
-      btn.disabled = false;
+      const txt = btn.querySelector("span"), antes = txt.textContent; txt.textContent = "Entrando…";
+      let u = null;
+      try { u = await Auth.ingresar(f.get("u"), f.get("c")); }
+      catch (err) { btn.disabled = false; txt.textContent = antes; return LO.toast(err.message, "error"); }
+      btn.disabled = false; txt.textContent = antes;
       if (!u) { fl.classList.remove("temblor"); void fl.offsetWidth; fl.classList.add("temblor"); return LO.toast("Usuario o clave incorrectos", "error"); }
-      if (rol === "admin" && u.rol !== "admin") { Auth.salir(); return LO.toast("Esta cuenta es de asociado: elige \"Asociado\"", "error"); }
-      LO.ir("#/panel/inicio");
+      if (rol === "admin" && u.rol !== "admin") { await Auth.salir(); return LO.toast("Esta cuenta es de asociado: elige \"Asociado\"", "error"); }
+      shell = null; LO.ir("#/panel/inicio");
     };
   };
 
@@ -90,9 +109,11 @@
     U.$("#f-cambio").onsubmit = async e => {
       e.preventDefault();
       const f = new FormData(e.target);
+      if (f.get("c").length < 6) return LO.toast("La clave debe tener al menos 6 caracteres", "error");
       if (f.get("c") !== f.get("c2")) return LO.toast("Las claves no coinciden", "error");
-      await Auth.cambiarClave(u, f.get("c"));
-      LO.toast("Clave actualizada"); shell = null; LO.enrutar();
+      const btn = e.target.querySelector("button"); btn.disabled = true;
+      try { await LO.Nube.cambiarMiClave(f.get("c")); } catch (err) { btn.disabled = false; return LO.toast(err.message, "error"); }
+      LO.toast("Clave guardada. ¡Bienvenido!"); shell = null; LO.enrutar();
     };
   }
 
@@ -117,7 +138,7 @@
           <a class="marca" href="#/"><img src="assets/escudo-claro.png" alt=""><span>La Oficina<small>Fútbol Club · Panel</small></span></a>
           <nav class="nav">${items.map(n => `<a href="#/panel/${n.id}" data-nav="${n.id}">${ico(n.ico)}<span>${n.t}</span></a>`).join("")}</nav>
           <div class="lateral-pie">
-            <div class="modo-chip" title="Los datos viven en este dispositivo">${ico("phone")}<span>Modo local</span></div>
+            <div class="modo-chip" title="Los datos se guardan en la nube del club">${ico("cloud")}<span class="mc-nube">En la nube</span><span class="mc-sin">Sin señal: se sube al volver</span></div>
             <div class="usuario-chip"><span class="avatar sm">${U.iniciales(nombreUsuario(u))}</span><div><b>${esc(nombreUsuario(u))}</b><small>${admin ? "Administrador" : "Asociado"}</small></div>
               <button class="btn-icono" data-salir title="Cerrar sesión" aria-label="Cerrar sesión">${ico("logout")}</button></div>
           </div>
@@ -125,6 +146,7 @@
         <div class="contenido">
           <header class="barra-sup">
             <a class="marca" href="#/"><img src="assets/escudo-claro.png" alt=""><span>La Oficina<small>Panel</small></span></a>
+            <span class="chip-sin-senal">${ico("cloud")} Sin señal</span>
             <button class="avatar sm boton-avatar" data-salir title="Cerrar sesión">${U.iniciales(nombreUsuario(u))}</button>
           </header>
           <main id="vista" class="vista" tabindex="-1"></main>
@@ -133,7 +155,7 @@
       </div>`;
     U.$("#app").onclick = async e => {
       if (e.target.closest("[data-salir]")) {
-        if (await LO.confirmar("Cerrar sesión", "¿Quieres salir del panel?", "Salir")) { Auth.salir(); shell = null; LO.ir("#/ingresar"); }
+        if (await LO.confirmar("Cerrar sesión", "¿Quieres salir del panel en este dispositivo?", "Salir")) { await Auth.salir(); shell = null; LO.ir("#/ingresar"); }
       }
     };
     shell = u.id + Store.modo;
@@ -285,7 +307,7 @@
   /* ---------------- usuarios y accesos ---------------- */
   const sugerirUsuario = a => U.normal(U.primerNombre(a.nombre) + (a.nombre.split(/\s+/)[1] || "").slice(0, 1)).replace(/[^a-z0-9]/g, "");
   const nombreCuenta = u => { const a = Store.asociado(u.asociadoId); return a ? a.nombre : (Auth.esCuentaClub(u) ? "Cuenta general del club" : U.cap(u.usuario) + " · sin asociado"); };
-  const AVISO_LOCAL = `${ico("phone")}<span><b>Modo local:</b> por ahora cada cuenta funciona solo en el dispositivo donde la creas. Para que cada asociado entre desde su propio celular hay que activar la nube.</span>`;
+  const AVISO_NUBE = `${ico("cloud")}<span><b>En la nube:</b> cada cuenta sirve desde cualquier celular o computadora. Se entra en laoficinafc.org.pe → "Panel de asociados".</span>`;
 
   async function mensajeAcceso(a, usuario, clave, rol) {
     const url = location.origin + location.pathname + "#/ingresar";
@@ -297,7 +319,7 @@
       titulo: "Usuario creado",
       html: `<p class="texto-modal">Envíale estos datos${nombre ? " a " + esc(nombre) : ""}. <b>La clave temporal no se vuelve a mostrar.</b></p>
         <pre class="mensaje">${esc(txt)}</pre>
-        <p class="aviso-local">${AVISO_LOCAL}</p>`,
+        <p class="aviso-nube">${AVISO_NUBE}</p>`,
       acciones: [{ t: "Copiar mensaje", v: null, clase: "btn-suave", antes: async () => { if (await U.copiar(txt)) LO.toast("Mensaje copiado"); return false; } },
         { t: `${ico("msg")}<span>Enviar por WhatsApp</span>`, v: null, antes: () => { window.open(wa, "_blank", "noopener"); } }]
     });
@@ -335,17 +357,18 @@
           if (rol === "usuario" && !asoc) { LO.toast("Elige a qué asociado le corresponde la cuenta", "error"); return false; }
           if (!/^[a-z0-9._-]{3,24}$/.test(usuario)) { LO.toast("El usuario debe tener de 3 a 24 letras o números, sin espacios", "error"); return false; }
           if (Store.data.usuarios.some(x => x.usuario === usuario)) { LO.toast(`El usuario "${usuario}" ya existe`, "error"); return false; }
+          if (!LO.Nube.enLinea) { LO.toast("Para crear usuarios hace falta internet", "error"); return false; }
         },
         v: m => ({ rol: m.querySelector("[name=rol]:checked").value, asoc: m.querySelector("[name=asoc]").value || null, u: m.querySelector("[name=u]").value })
       }]
     });
     if (!res) return;
-    const clave = Auth.claveTemporal();
+    LO.toast("Creando el usuario en la nube…");
     try {
-      const nu = await Auth.crear({ usuario: res.u, clave, rol: res.rol, asociadoId: res.asoc, debeCambiar: true });
+      const nu = await LO.Nube.crearUsuario({ usuario: res.u, rol: res.rol, asociadoId: res.asoc });
       const a = Store.asociado(res.asoc);
-      Store.registrar(`Creó el usuario ${nu.usuario} (${res.rol === "admin" ? "administrador" : "asociado"}${a ? " · " + a.nombre : ""})`); Store.guardar();
-      mensajeAcceso(a, nu.usuario, clave, res.rol);
+      Store.registrar(`Creó el usuario ${nu.usuario} (${res.rol === "admin" ? "administrador" : "asociado"}${a ? " · " + a.nombre : ""})`); Store.guardar(true);
+      mensajeAcceso(a, nu.usuario, nu.clave, res.rol);
     } catch (err) { LO.toast(err.message, "error"); }
   }
 
@@ -354,41 +377,53 @@
     const res = await LO.modal({
       titulo: "Cambiar mi clave",
       html: `<form class="form" onsubmit="return false">
+        <label class="campo"><span>Clave actual</span><input name="a" type="password" autocomplete="current-password"></label>
         <label class="campo"><span>Nueva clave</span><input name="c" type="password" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres"></label>
-        <label class="campo"><span>Repite la clave</span><input name="c2" type="password" minlength="6" autocomplete="new-password"></label>
-        ${Auth.esCuentaClub(u) ? `<p class="mini">${ico("phone")} Es la cuenta general del club: mientras el panel esté en modo local, el cambio vale solo en este dispositivo y en los demás sigue la clave original.</p>` : ""}
+        <label class="campo"><span>Repite la nueva clave</span><input name="c2" type="password" minlength="6" autocomplete="new-password"></label>
+        ${Auth.esCuentaClub(u) ? `<p class="mini">${ico("cloud")} Es la cuenta general del club: el cambio vale en todos los dispositivos. Avísale la clave nueva a quien más la use.</p>` : ""}
       </form>`,
       acciones: [{ t: "Cancelar", v: null, clase: "btn-suave" }, {
         t: "Guardar clave",
         antes: m => { const c = m.querySelector("[name=c]").value; if (c.length < 6) { LO.toast("La clave debe tener al menos 6 caracteres", "error"); return false; } if (c !== m.querySelector("[name=c2]").value) { LO.toast("Las claves no coinciden", "error"); return false; } },
-        v: m => m.querySelector("[name=c]").value
+        v: m => ({ nueva: m.querySelector("[name=c]").value, actual: m.querySelector("[name=a]").value })
       }]
     });
     if (!res) return;
-    await Auth.cambiarClave(u, res); Store.registrar("Cambió su propia clave"); Store.guardar(); LO.toast("Clave actualizada");
+    try { await LO.Nube.cambiarMiClave(res.nueva, res.actual); } catch (err) { return LO.toast(err.message, "error"); }
+    Store.registrar("Cambió su propia clave"); Store.guardar(true); LO.toast("Clave actualizada");
   }
 
   async function gestionarUsuario(u) {
     const a = Store.asociado(u.asociadoId), nom = esc(a ? U.primerNombre(a.nombre) : u.usuario);
-    if (Auth.esCuentaClub(u)) return LO.modal({ titulo: "Cuenta general del club", html: `<p class="texto-modal">El usuario <code>${esc(u.usuario)}</code> es la cuenta de administración del club. No se puede quitar ni cambiar desde aquí: quien la usa puede cambiar su clave desde "Cambiar mi clave".</p>` });
+    if (Auth.esCuentaClub(u)) {
+      const r = await LO.modal({ titulo: "Cuenta general del club", html: `<p class="texto-modal">El usuario <code>${esc(u.usuario)}</code> es la cuenta de administración del club: no se puede quitar ni cambiar de rol. Si alguien olvidó su clave, puedes restablecerla.</p>`, acciones: [{ t: "Cerrar", v: null, clase: "btn-suave" }, { t: "Restablecer clave", v: "clave" }] });
+      if (r !== "clave") return;
+      try { const x = await LO.Nube.restablecer(u); Store.registrar("Restableció la clave de la cuenta general"); Store.guardar(true); mensajeAcceso(null, x.usuario, x.clave, "admin"); } catch (err) { LO.toast(err.message, "error"); }
+      return;
+    }
     const accion = await LO.modal({
       titulo: `Usuario de ${nom}`,
       html: `<p class="texto-modal">Usuario <code>${esc(u.usuario)}</code> · ${u.rol === "admin" ? "Administrador" : "Asociado"}${u.debeCambiar ? " · aún no entra a crear su clave" : ""}</p>
         <p class="mini">Si olvidó su clave, restablécela: se genera una nueva clave temporal para enviársela.</p>`,
       acciones: [{ t: "Quitar acceso", v: "quitar", clase: "btn-suave" }, { t: u.rol === "admin" ? "Pasar a asociado" : "Hacer administrador", v: "rol", clase: "btn-suave" }, { t: "Restablecer clave", v: "clave" }]
     });
-    if (accion === "clave") { const clave = Auth.claveTemporal(); await Auth.cambiarClave(u, clave); u.debeCambiar = true; Store.registrar(`Restableció la clave de ${u.usuario}`); Store.guardar(); mensajeAcceso(a, u.usuario, clave, u.rol); }
+    if (accion === "clave") {
+      try { const x = await LO.Nube.restablecer(u); Store.registrar(`Restableció la clave de ${u.usuario}`); Store.guardar(true); mensajeAcceso(a, x.usuario, x.clave, u.rol); } catch (err) { LO.toast(err.message, "error"); }
+    }
     if (accion === "rol") {
       if (u.rol === "usuario" || Store.data.usuarios.filter(x => x.rol === "admin").length > 1) {
         if (u.rol === "admin" && u.id === Auth.usuario().id) return LO.toast("No puedes quitarte a ti mismo el rol de administrador", "error");
         if (u.rol === "usuario" && !(await LO.confirmar("Hacer administrador", `${nom} podrá pasar lista, manejar rifas, asociados y crear usuarios.`, "Hacer administrador"))) return;
-        u.rol = u.rol === "admin" ? "usuario" : "admin"; Store.registrar(`Cambió el rol de ${u.usuario} a ${u.rol === "admin" ? "administrador" : "asociado"}`); Store.guardar(); LO.toast("Rol actualizado");
+        const nuevo = u.rol === "admin" ? "usuario" : "admin";
+        try { await LO.Nube.cambiarRol(u, nuevo); } catch (err) { return LO.toast(err.message, "error"); }
+        Store.registrar(`Cambió el rol de ${u.usuario} a ${nuevo === "admin" ? "administrador" : "asociado"}`); Store.guardar(true); LO.toast("Rol actualizado");
       } else LO.toast("Debe quedar al menos un administrador", "error");
     }
     if (accion === "quitar") {
       if (u.id === Auth.usuario().id) return LO.toast("No puedes quitarte tu propio acceso", "error");
       if (await LO.confirmar("Quitar acceso", `${nom} ya no podrá entrar al panel. Sus registros de asistencia y rifas se conservan.`, "Quitar acceso")) {
-        Store.data.usuarios = Store.data.usuarios.filter(x => x.id !== u.id); Store.registrar(`Quitó el acceso a ${u.usuario}`); Store.guardar();
+        try { await LO.Nube.quitar(u); } catch (err) { return LO.toast(err.message, "error"); }
+        Store.registrar(`Quitó el acceso a ${u.usuario}`); Store.guardar(true); LO.toast("Acceso quitado");
       }
     }
   }
@@ -412,7 +447,7 @@
         <span class="chip-rol ${x.rol === "admin" ? "admin" : ""}">${x.rol === "admin" ? "Administrador" : "Asociado"}</span>
         <button class="btn btn-suave btn-sm" data-us="${x.id}">${x.id === yo.id ? "Mi clave" : "Gestionar"}</button>
       </li>`).join("")}</ul>
-      <p class="aviso-local">${AVISO_LOCAL}</p>
+      <p class="aviso-nube">${AVISO_NUBE}</p>
     </section>`;
   }
 
@@ -498,22 +533,21 @@
             <label class="campo"><span>Números por asociado por defecto</span><input type="number" name="cuota" min="1" step="1" value="${c.cuotaRifa}"></label>
             <button class="btn btn-rojo col-2">${ico("check")}<span>Guardar</span></button>
           </form></section>
-        <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("phone")} Tus datos</h2><span class="mini">${(bytes / 1024).toFixed(1)} KB</span></header>
+        <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("cloud")} Datos en la nube</h2><span class="mini">${(bytes / 1024).toFixed(1)} KB</span></header>
           <div class="info-modo">
-            <p><b>Modo local.</b> La asistencia, las rifas y los asociados se guardan en este dispositivo, no en internet. El código de la web es público; tus datos no. Descarga una copia de seguridad cada semana.</p>
-            <p class="mini">${ico("cloud")} Próximo paso: activar la sincronización en la nube para que todos los asociados entren desde su celular con los mismos datos.</p>
+            <p><b>En la nube del club.</b> La asistencia, las rifas y los asociados se guardan en internet y se ven al instante en todos los celulares. Si no hay señal en la cancha, los cambios quedan en el celular y se suben solos al volver. Los celulares de los asociados solo los ven los administradores.</p>
+            <p class="mini">Descarga una copia de seguridad de vez en cuando.</p>
           </div>
           <div class="botonera">
             <button class="btn btn-suave" data-exportar>${ico("download")}<span>Descargar copia</span></button>
             <label class="btn btn-suave">${ico("upload")}<span>Restaurar copia</span><input type="file" accept="application/json,.json" data-importar hidden></label>
+            ${LO.datosLocales() ? `<button class="btn btn-rojo-suave" data-subir-local>${ico("upload")}<span>Subir datos del modo local</span></button>` : ""}
           </div></section>
       </div>
       <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("list")} Bitácora</h2><span class="mini">Últimos movimientos</span></header>
         ${Store.data.bitacora.length ? `<ul class="bitacora">${Store.data.bitacora.slice(0, 25).map(b => { const f = new Date(b.f); return `<li><time>${U.pad(f.getDate())}/${U.pad(f.getMonth() + 1)} ${U.pad(f.getHours())}:${U.pad(f.getMinutes())}</time><b>${esc(b.u)}</b><span>${esc(b.a)}</span></li>`; }).join("")}</ul>` : `<p class="mini">Aún no hay movimientos.</p>`}
       </section>
-      ${`<section class="tarjeta peligro"><header class="tarjeta-cab"><h2>${ico("alert")} Zona de cuidado</h2></header>
-        <p class="mini">Borra todos los datos de este dispositivo (asistencia, rifas, cambios a los asociados y cuentas de asociados) y vuelve a la lista original. Descarga antes una copia de seguridad.</p>
-        <button class="btn btn-suave" data-borrar>${ico("trash")}<span>Borrar todos los datos</span></button></section>`}`;
+`;
 
     U.$("#f-club", cont).onsubmit = e => {
       e.preventDefault(); const f = new FormData(e.target);
@@ -526,9 +560,10 @@
       const us = e.target.closest("[data-us]");
       if (us) { const x = Store.data.usuarios.find(y => y.id === us.dataset.us); if (x) return x.id === Auth.usuario().id ? cambiarMiClave() : gestionarUsuario(x); }
       if (e.target.closest("[data-exportar]")) { U.descargar(`la-oficina-fc-copia-${U.hoy()}.json`, JSON.stringify(Store.data, null, 1)); Store.registrar("Descargó una copia de seguridad"); Store.guardar(true); LO.toast("Copia de seguridad descargada"); }
-      if (e.target.closest("[data-borrar]")) {
-        if (!(await LO.confirmar("Borrar todos los datos", "Se eliminarán asociados, jornadas, rifas y cuentas de este dispositivo. <b>No se puede deshacer.</b>", "Borrar todo"))) return;
-        localStorage.removeItem(Store.key()); Auth.salir(); Store.data = null; Store.cargar(); shell = null; LO.ir("#/ingresar");
+      if (e.target.closest("[data-subir-local]")) {
+        const local = LO.datosLocales(); if (!local) return;
+        if (!(await LO.confirmar("Subir datos del modo local", `Se agregarán a la nube los datos guardados en este dispositivo antes de activarla (${local.resumen}). No se borra nada de lo que ya hay.`, "Subir a la nube"))) return;
+        await LO.Nube.importarLocal(local.datos); localStorage.setItem("lofc-importado", "1"); LO.toast("Datos subidos a la nube");
       }
     };
     cont.onchange = async e => {
@@ -537,9 +572,8 @@
       try {
         const d = JSON.parse(await file.text());
         if (!d || !Array.isArray(d.asociados) || !Array.isArray(d.usuarios)) throw new Error("El archivo no es una copia del panel.");
-        if (!(await LO.confirmar("Restaurar copia", `Se reemplazarán los datos actuales por la copia del ${d.actualizado ? U.fechaNum(d.actualizado.slice(0, 10)) : "archivo"} (${d.asociados.length} asociados, ${(d.jornadas || []).length} jornadas, ${(d.rifas || []).length} rifas).`, "Restaurar"))) return;
-        Store.reemplazar(d); LO.toast("Copia restaurada");
-        if (!Auth.usuario()) { shell = null; LO.ir("#/ingresar"); }
+        if (!(await LO.confirmar("Restaurar copia", `Se reemplazarán los datos de la nube (para todos) por la copia del ${d.actualizado ? U.fechaNum(d.actualizado.slice(0, 10)) : "archivo"} (${d.asociados.length} asociados, ${(d.jornadas || []).length} jornadas, ${(d.rifas || []).length} rifas).`, "Restaurar"))) return;
+        await Store.reemplazar(d); LO.toast("Copia restaurada en la nube");
       } catch (err) { LO.toast(err.message || "No se pudo leer el archivo", "error"); }
     };
   };

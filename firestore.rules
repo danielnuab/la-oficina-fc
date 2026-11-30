@@ -1,0 +1,52 @@
+rules_version = '2';
+// Reglas de seguridad de la nube de La Oficina FC (Firestore).
+// Se publican en Firebase console > Firestore > Reglas. Este archivo es la copia de referencia.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function autenticado() { return request.auth != null; }
+    function rutaPerfil() { return /databases/$(database)/documents/perfiles/$(request.auth.uid); }
+    function esMiembro() { return autenticado() && exists(rutaPerfil()); }
+    function perfil() { return get(rutaPerfil()).data; }
+    // la cuenta "admin" del club (su uid inicial) más cualquier perfil con rol de administrador
+    function esAdmin() { return autenticado() && (request.auth.uid == "nO6qm93JpCTEj49rtACxrTmn6U13" || (esMiembro() && perfil().rol == "admin")); }
+    function miAsociado() { return perfil().asociadoId; }
+
+    // lo que ve cualquiera en la web: cumpleañeros activos (sin celulares)
+    match /publico/{id} {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+    // usuario -> correo interno de acceso; se puede consultar uno por uno, no listar
+    match /accesos/{usuario} {
+      allow get: if true;
+      allow list, write: if esAdmin();
+    }
+    match /perfiles/{uid} {
+      allow get: if autenticado() && (request.auth.uid == uid || esAdmin());
+      allow list, create, delete: if esAdmin();
+      allow update: if esAdmin()
+        || (request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["debeCambiar"])
+            && request.resource.data.debeCambiar == false);
+    }
+    // datos del club: los ve todo asociado con cuenta; los cambia un administrador
+    match /club/datos { allow read: if esMiembro(); allow write: if esAdmin(); }
+    match /club/privado { allow read, write: if esAdmin(); }
+    match /jornadas/{id} { allow read: if esMiembro(); allow write: if esAdmin(); }
+    match /rifas/{id} { allow read: if esMiembro(); allow write: if esAdmin(); }
+    // ventas de rifa por vendedor: cada asociado solo toca las de su propio talonario
+    match /ventas/{id} {
+      allow read: if esMiembro();
+      allow create, update: if esAdmin()
+        || (esMiembro() && miAsociado() != null
+            && request.resource.data.asociado == miAsociado()
+            && id == request.resource.data.rifa + "__" + miAsociado());
+      allow delete: if esAdmin() || (esMiembro() && miAsociado() != null && resource.data.asociado == miAsociado());
+    }
+    match /bitacora/{id} {
+      allow read: if esAdmin();
+      allow create: if esMiembro() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}
