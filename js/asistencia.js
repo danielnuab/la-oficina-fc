@@ -403,7 +403,7 @@
         Object.keys(j.registros).forEach(id => { if (["P", "T"].includes(j.registros[id].e)) delete j.registros[id]; });
         Store.guardar(true); return pintar();
       }
-      if (b.dataset.cerrar !== undefined) { j.cerrada = !j.cerrada; Store.registrar(`${j.cerrada ? "Cerró" : "Reabrió"} la lista del ${U.fechaNum(j.fecha)}`); Store.guardar(true); LO.toast(j.cerrada ? "Lista cerrada: abajo tienes la lista de convocados para compartir" : "Lista reabierta"); pintar(); if (j.cerrada) cont.querySelector("#convocados")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      if (b.dataset.cerrar !== undefined) { j.cerrada = !j.cerrada; Store.registrar(`${j.cerrada ? "Cerró" : "Reabrió"} la lista del ${U.fechaNum(j.fecha)}`); Store.guardar(true); LO.toast(j.cerrada ? "Lista cerrada y publicada en la página web: abajo la tienes para compartir" : "Lista reabierta"); pintar(); if (j.cerrada) cont.querySelector("#convocados")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       if (b.dataset.borrar !== undefined) {
         if (!(await LO.confirmar("Eliminar jornada", `Se borrará la jornada del ${U.fechaLarga(j.fecha)} con todos sus registros. No se puede deshacer.`, "Eliminar"))) return;
         Store.data.jornadas = Store.data.jornadas.filter(x => x.id !== j.id);

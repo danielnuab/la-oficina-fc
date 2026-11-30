@@ -204,7 +204,7 @@
 
   /* ---------------- sesión (Firebase Authentication, en js/nube.js) ---------------- */
   // el módulo de la nube (y el SDK de Firebase) se descarga solo al entrar al panel
-  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=7", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
+  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=8", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
   const Auth = LO.Auth = {
     usuario() { return (LO.Nube && LO.Nube.perfil) || null; },
     esAdmin() { const u = this.usuario(); return !!u && u.rol === "admin"; },
@@ -286,8 +286,9 @@
       app.hidden = true; sitio.hidden = false;
       document.body.classList.remove("modo-app");
       if (veniaDelPanel) window.scrollTo({ top: 0 });
-      const ancla = h.replace("#/", "");
-      if (ancla) { const el = document.getElementById(ancla); if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth" }), 30); }
+      const ir = () => { const ancla = h.replace(/^#\/?/, ""); const el = ancla && document.getElementById(ancla); if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth" }), 30); };
+      // al volver del panel se refresca lo que el panel pudo cambiar (p. ej. la lista de convocados recién cerrada)
+      if (veniaDelPanel && LO.alVolverAlSitio) LO.alVolverAlSitio().then(ir, ir); else ir();
     }
   };
 })();

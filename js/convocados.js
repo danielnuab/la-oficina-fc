@@ -192,6 +192,8 @@
             <button class="btn btn-rojo btn-bloque" data-conv-compartir>${ico("share")}<span>Compartir</span></button>
             <button class="btn btn-suave btn-bloque" data-conv-descargar>${ico("download")}<span>Descargar imagen</span></button>
             <p class="mini">En el celular, "Compartir" abre WhatsApp, Instagram y demás. En la computadora la imagen se descarga para adjuntarla.</p>
+            <p class="conv-web">${ico("check")}<span>Publicada en la página web del club</span></p>
+            <a class="btn btn-suave btn-bloque" href="#convocados-web">${ico("external")}<span>Verla en la página web</span></a>
           </div>
         </div>
       </section>`,
@@ -234,21 +236,22 @@
   };
 
   /* ---------------- web pública: la última lista cerrada, publicada por el panel en publico/convocados ---------------- */
+  const locales = () => (Store.data.jornadas || []).filter(j => j.cerrada).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6)
+    .map(j => ({ id: j.id, fecha: j.fecha, tipo: j.tipo, gente: convocados(j).map(a => ({ nombre: a.nombre, dorsal: a.dorsal || "" })) }));
+  let jornadas = [], actual = 0, blob = null;
   async function web(sec) {
     if (!sec) return;
-    const doc = await LO.Agenda.leerPublico("convocados");
-    let jornadas = doc && Array.isArray(doc.jornadas) ? doc.jornadas
-      // sin red (o antes de la primera publicación): lo cerrado en este equipo, si lo hay
-      : (Store.data.jornadas || []).filter(j => j.cerrada).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6)
-          .map(j => ({ id: j.id, fecha: j.fecha, tipo: j.tipo, gente: convocados(j).map(a => ({ nombre: a.nombre, dorsal: a.dorsal || "" })) }));
-    jornadas = jornadas.filter(j => j && j.fecha && LO.TIPOS[j.tipo] && Array.isArray(j.gente));
+    // con sesión iniciada se usan los datos del panel (al instante); si no, lo publicado en la nube
+    const conSesion = LO.Nube && LO.Nube.perfil && (Store.data.jornadas || []).length;
+    let lista = conSesion ? locales() : null;
+    if (!lista) { const doc = await LO.Agenda.leerPublico("convocados"); lista = doc && Array.isArray(doc.jornadas) ? doc.jornadas : locales(); }
+    jornadas = lista.filter(j => j && j.fecha && LO.TIPOS[j.tipo] && Array.isArray(j.gente));
     const enlace = document.getElementById("nav-convocados");
     sec.hidden = !jornadas.length;
     if (enlace) enlace.hidden = !jornadas.length;
     if (!jornadas.length) return;
 
     const chip = j => { const d = U.parse(j.fecha); return `${U.cap(U.DIAS[d.getDay()]).slice(0, 3)} ${d.getDate()} ${U.MESES[d.getMonth()].slice(0, 3)}`; };
-    let actual = 0, blob = null;
     const pintar = async i => {
       actual = i;
       const j = jornadas[i], d = U.parse(j.fecha), n = j.gente.length;
@@ -270,8 +273,9 @@
 
     sec.querySelector(".cw-chips").innerHTML = jornadas.map((j, i) => `<button class="cw-chip" data-cw="${i}" aria-pressed="false">${esc(chip(j))}</button>`).join("");
     sec.querySelector(".cw-hist").hidden = jornadas.length < 2;
-    sec.addEventListener("click", async e => {
-      const c = e.target.closest("[data-cw]"); if (c) return pintar(+c.dataset.cw);
+    sec._pintar = pintar;
+    if (!sec._oyente && (sec._oyente = true)) sec.addEventListener("click", async e => {
+      const c = e.target.closest("[data-cw]"); if (c) return sec._pintar(+c.dataset.cw);
       const j = jornadas[actual];
       if (e.target.closest("[data-cw-descargar]")) { if (blob) U.descargar(nombreArchivo(j), blob, "image/png"); return; }
       if (e.target.closest("[data-cw-compartir]")) {
@@ -296,6 +300,6 @@
         document.body.append(v); document.body.classList.add("sin-scroll");
       }
     });
-    pintar(0);
+    await pintar(0);
   }
 })();

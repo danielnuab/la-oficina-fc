@@ -237,6 +237,8 @@ async function entrar(user) {
   if (esAdmin()) await prepararDatosAdmin(); else ensamblar();
   N.listo = true;
   Store._subs.forEach(f => f());
+  // un administrador republica al entrar lo que ve la web (cumpleañeros y listas de convocados cerradas)
+  if (esAdmin()) N.guardar();
   if (esAdmin()) setTimeout(ofrecerImportacion, 1200);
   return perfil;
 }

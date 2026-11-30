@@ -69,11 +69,14 @@
 
     // marca deportiva (swoosh rojo) y patrocinadores
     U.$$("[data-swoosh]").forEach(el => { el.innerHTML = LO.SWOOSH; });
-    U.$("#patro-grid").innerHTML = LO.PATROCINADORES.map((p, i) => `
-      <figure class="patro rv" style="--d:${(i % 4) * 80}ms">
-        <span class="patro-logo"><img src="assets/patrocinadores/${p.id}.jpg?v=1" alt="Logo de ${esc(p.t)}" loading="lazy" width="640" height="640"></span>
-        <figcaption class="patro-pie"><h3>${esc(p.t)}</h3>${p.d ? `<p>${esc(p.d)}</p>` : ""}</figcaption>
-      </figure>`).join("") + `
+    const tarjeta = (p, i) => {
+      const dentro = `<span class="patro-logo"><img src="assets/patrocinadores/${p.id}.jpg?v=1" alt="Logo de ${esc(p.t)}" loading="lazy" width="640" height="640"></span>
+        <span class="patro-pie"><h3>${esc(p.t)}</h3>${p.d ? `<p>${esc(p.d)}</p>` : ""}${p.url ? `<span class="patro-web">${esc(p.url.replace(/^https?:\/\//, ""))} ${ico("external")}</span>` : ""}</span>`;
+      return p.url
+        ? `<a class="patro con-web rv" style="--d:${(i % 4) * 80}ms" href="${p.url}" target="_blank" rel="noopener" aria-label="${esc(p.t)}: abrir su página web">${dentro}</a>`
+        : `<div class="patro rv" style="--d:${(i % 4) * 80}ms">${dentro}</div>`;
+    };
+    U.$("#patro-grid").innerHTML = LO.PATROCINADORES.map(tarjeta).join("") + `
       <a class="patro patro-cta rv" style="--d:${(LO.PATROCINADORES.length % 4) * 80}ms" href="#junta">
         <span class="patro-cta-mas" aria-hidden="true">+</span>
         <h3>Tu marca aquí</h3>
@@ -82,6 +85,7 @@
 
     // la última lista de convocados (la publica el panel al cerrar la lista)
     LO.Convocados.web(U.$("#convocados-web"));
+    LO.alVolverAlSitio = () => LO.Convocados.web(U.$("#convocados-web")).catch(() => {});
 
     // datos del héroe
     const dias = U.diasEntre(LO.CLUB.fundacion, U.hoy());

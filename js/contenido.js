@@ -218,7 +218,7 @@ LO.REGLAMENTO = [
 /* Patrocinadores (logos en assets/patrocinadores, cuadrados 640×640; originales en la carpeta Patrocinadores) */
 LO.PATROCINADORES = [
   { id: "aceros-pijuayal", t: "Aceros Pijuayal", d: "" },
-  { id: "daniel-nunez-abogados", t: "Daniel Núñez Abogados", d: "Estudio jurídico" },
+  { id: "daniel-nunez-abogados", t: "Daniel Núñez Abogados", d: "Estudio jurídico", url: "https://danielnuab.com" },
   { id: "danper", t: "Danper", d: "Ferretería y agregados" },
   { id: "doble-aa", t: "Doble AA Medios", d: "Canal 32 · Cable Yurimaguas" },
   { id: "dona-rita", t: "Doña Rita", d: "Pollos a la brasa" },

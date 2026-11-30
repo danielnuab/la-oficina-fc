@@ -1161,3 +1161,8 @@ body.sin-senal .chip-sin-senal { display: inline-flex; align-items: center; gap:
   .marca-oficial::before { right: 4%; width: 34px; } .marca-oficial::after { right: calc(4% + 44px); width: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .marca-oficial.rv .mo-swoosh { clip-path: none; transition: none; } .cw-poster-in { transition: none; } }
+.patro-web { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; color: #ff6a70; font-size: .78rem; font-weight: 700; }
+.patro-web .ico { width: 13px; height: 13px; }
+.patro.con-web:hover .patro-web { color: #fff; }
+.conv-web { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(47, 191, 113, .1); border: 1px solid rgba(47, 191, 113, .28); color: #7fe0aa; font-size: .86rem; font-weight: 700; }
+.patro-pie { display: block; }
