@@ -1,0 +1,5 @@
+# Datos personales del club (celulares, correos): nunca al repositorio publico
+*.xlsx
+*.xls
+*.csv
+.claude/

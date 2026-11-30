@@ -23,13 +23,11 @@
       <div class="leyenda"><span><i class="punto t-recreativo"></i>Recreativo</span><span><i class="punto t-reto"></i>Reto oficial</span><span><i class="punto t-entreno"></i>11 vs 11</span><span><i class="punto t-reunion"></i>Reunión</span></div>`;
   };
   const saludo = () => { const h = new Date().getHours(); return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches"; };
-  const nombreUsuario = u => { const a = u && Store.asociado(u.asociadoId); return a ? U.primerNombre(a.nombre) : (u ? u.usuario : ""); };
+  const nombreUsuario = u => { const a = u && Store.asociado(u.asociadoId); return a ? U.primerNombre(a.nombre) : (u ? (u.rol === "admin" ? "Administrador" : u.usuario) : ""); };
 
   /* ---------------- ingreso ---------------- */
   P.login = () => {
     const app = U.$("#app");
-    const demo = Store.modo === "demo";
-    const configurar = !demo && !Auth.hayAdmin();
     let rol = "admin";
     app.innerHTML = `
       <div class="ingreso">
@@ -42,20 +40,7 @@
           <a class="volver" href="#/">${ico("chevL")} Volver a la web</a>
           <div class="ingreso-caja">
             <img src="assets/escudo-claro.png" alt="" class="ingreso-mini">
-            ${configurar ? `
-              <p class="ceja">Primera vez</p>
-              <h1>Configura el panel del club</h1>
-              <p class="sub">Crea la cuenta del administrador. Con ella registrarás la asistencia, las rifas y darás acceso a los asociados.</p>
-              <form id="f-setup" class="form" autocomplete="off">
-                <label class="campo"><span>Usuario del administrador</span><input name="u" required minlength="3" placeholder="Ej.: directiva" autocapitalize="none"></label>
-                <label class="campo"><span>Clave</span><input name="c" type="password" required minlength="6" placeholder="Mínimo 6 caracteres"></label>
-                <label class="campo"><span>Repite la clave</span><input name="c2" type="password" required minlength="6"></label>
-                <button class="btn btn-rojo btn-bloque" type="submit">${ico("shield")}<span>Crear administrador</span></button>
-              </form>
-              <div class="separador"><span>o</span></div>
-              <button class="btn btn-suave btn-bloque" data-demo>${ico("play")}<span>Explorar con datos de ejemplo</span></button>
-            ` : `
-              <p class="ceja">${demo ? "Demostración" : "Panel de asociados"}</p>
+              <p class="ceja">Panel de asociados</p>
               <h1>Ingresar</h1>
               <div class="seg-rol" role="tablist">
                 <button type="button" class="on" data-rol="admin" role="tab">${ico("shield")}<span>Administrador</span></button>
@@ -67,10 +52,7 @@
                 <label class="campo campo-clave"><span>Clave</span><input name="c" type="password" required autocomplete="current-password" placeholder="Tu clave"><button type="button" class="ver-clave" aria-label="Mostrar clave">${ico("eye")}</button></label>
                 <button class="btn btn-rojo btn-bloque" type="submit">${ico("arrowR")}<span>Entrar al panel</span></button>
               </form>
-              ${demo ? `<div class="nota-demo">${ico("sparkle")}<div><b>Datos ficticios.</b> Administrador: <code>admin</code> · Asociado: <code>carlos</code> · Clave de ambos: <code>demo</code></div></div>
-                <button class="btn btn-suave btn-bloque" data-salir-demo>${ico("x")}<span>Salir de la demostración</span></button>`
-                : `<p class="mini centro">¿Olvidaste tu clave? Pídele al administrador que la restablezca.</p>`}
-            `}
+              <p class="mini centro">Las cuentas las crea la Junta Directiva. ¿Olvidaste tu clave? Pídele al administrador que la restablezca.</p>
           </div>
           <p class="ingreso-pie">${ico("phone")} Modo local: los datos se guardan en este dispositivo.</p>
         </div>
@@ -80,22 +62,6 @@
       const r = e.target.closest("[data-rol]");
       if (r) { rol = r.dataset.rol; app.querySelectorAll("[data-rol]").forEach(b => b.classList.toggle("on", b === r)); app.querySelector(".seg-rol").classList.toggle("der", rol === "usuario"); }
       if (e.target.closest(".ver-clave")) { const i = app.querySelector("[name=c]"); const v = i.type === "password"; i.type = v ? "text" : "password"; e.target.closest(".ver-clave").innerHTML = ico(v ? "eyeOff" : "eye"); }
-      if (e.target.closest("[data-demo]")) { Store.entrarDemo(); P.login(); LO.toast("Demostración cargada con datos ficticios"); }
-      if (e.target.closest("[data-salir-demo]")) { Auth.salir(); Store.salirDemo(); P.login(); }
-    };
-    const fs = U.$("#f-setup");
-    if (fs) fs.onsubmit = async e => {
-      e.preventDefault();
-      const f = new FormData(fs);
-      if (f.get("c") !== f.get("c2")) return LO.toast("Las claves no coinciden", "error");
-      try {
-        const u = await Auth.crear({ usuario: f.get("u"), clave: f.get("c"), rol: "admin" });
-        Store.registrar("Configuró el panel y creó el administrador");
-        Store.guardar(true);
-        await Auth.ingresar(u.usuario, f.get("c"));
-        LO.toast("¡Listo! Panel configurado");
-        LO.ir("#/panel/inicio");
-      } catch (err) { LO.toast(err.message, "error"); }
     };
     const fl = U.$("#f-login");
     if (fl) fl.onsubmit = async e => {
@@ -151,7 +117,7 @@
           <a class="marca" href="#/"><img src="assets/escudo-claro.png" alt=""><span>La Oficina<small>Fútbol Club · Panel</small></span></a>
           <nav class="nav">${items.map(n => `<a href="#/panel/${n.id}" data-nav="${n.id}">${ico(n.ico)}<span>${n.t}</span></a>`).join("")}</nav>
           <div class="lateral-pie">
-            <div class="modo-chip" title="Los datos viven en este dispositivo">${ico(Store.modo === "demo" ? "sparkle" : "phone")}<span>${Store.modo === "demo" ? "Demostración" : "Modo local"}</span></div>
+            <div class="modo-chip" title="Los datos viven en este dispositivo">${ico("phone")}<span>Modo local</span></div>
             <div class="usuario-chip"><span class="avatar sm">${U.iniciales(nombreUsuario(u))}</span><div><b>${esc(nombreUsuario(u))}</b><small>${admin ? "Administrador" : "Asociado"}</small></div>
               <button class="btn-icono" data-salir title="Cerrar sesión" aria-label="Cerrar sesión">${ico("logout")}</button></div>
           </div>
@@ -161,7 +127,6 @@
             <a class="marca" href="#/"><img src="assets/escudo-claro.png" alt=""><span>La Oficina<small>Panel</small></span></a>
             <button class="avatar sm boton-avatar" data-salir title="Cerrar sesión">${U.iniciales(nombreUsuario(u))}</button>
           </header>
-          ${Store.modo === "demo" ? `<div class="banda-demo">${ico("sparkle")}<span><b>Demostración con datos ficticios.</b> Nada de esto se guarda en tus datos reales.</span><button class="btn btn-sm btn-blanco" data-salir-demo>Salir de la demo</button></div>` : ""}
           <main id="vista" class="vista" tabindex="-1"></main>
         </div>
         <nav class="tabbar">${items.filter(n => n.id !== "ajustes").map(n => `<a href="#/panel/${n.id}" data-nav="${n.id}">${ico(n.ico)}<span>${n.t}</span></a>`).join("")}${admin ? `<a href="#/panel/ajustes" data-nav="ajustes">${ico("sliders")}<span>Ajustes</span></a>` : ""}</nav>
@@ -170,7 +135,6 @@
       if (e.target.closest("[data-salir]")) {
         if (await LO.confirmar("Cerrar sesión", "¿Quieres salir del panel?", "Salir")) { Auth.salir(); shell = null; LO.ir("#/ingresar"); }
       }
-      if (e.target.closest("[data-salir-demo]")) { Auth.salir(); Store.salirDemo(); shell = null; LO.ir("#/ingresar"); }
     };
     shell = u.id + Store.modo;
   }
@@ -236,6 +200,7 @@
         <div class="rejilla-2">
           <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("trophy")} Mejores vendedores</h2><a class="enlace" href="#/panel/rifas">Rifas ${ico("arrowR")}</a></header>${rifa ? LO.Rifa.htmlPodio(rifa) : `<div class="vacio-mini">${ico("ticket")}<span>Crea la rifa del mes desde Rifas.</span></div>`}</section>
           <section class="tarjeta">${LO.Rifa.htmlCampus()}
+            ${LO.Agenda.htmlPanel()}
             <h3 class="sub-tarjeta">${ico("cake")} Cumpleaños cercanos</h3>
             ${cumples.length ? `<ul class="cumples">${cumples.slice(0, 5).map(x => `<li><span class="avatar xs">${U.iniciales(x.a.nombre)}</span><span>${esc(U.nombreCorto(x.a.nombre))}<small>${U.fechaCorta(x.c.fecha)} · ${x.c.dias === 0 ? "¡hoy!" : `en ${x.c.dias} días`}</small></span><b class="${x.c.ok ? "txt-ok" : "txt-warn"}">${Math.min(3, x.c.partidos)}/3</b></li>`).join("")}</ul>` : `<p class="mini">Registra las fechas de cumpleaños en Asociados para ver aquí quién cumple el requisito del homenaje.</p>`}
           </section>
@@ -262,7 +227,7 @@
             ${c && c.dias > 30 && c.dias <= 60 ? `<p class="mini">${ico("cake")} Tu cumpleaños es el ${U.fechaCorta(c.fecha)}. Recuerda: 3 partidos previos para el homenaje.</p>` : ""}
           </section>
         </div>
-        <section class="tarjeta">${LO.Rifa.htmlCampus()}</section>`;
+        <section class="tarjeta">${LO.Rifa.htmlCampus()}${LO.Agenda.htmlPanel()}</section>`;
     }
     cont.onclick = e => {
       const b = e.target.closest("[data-lista]");
@@ -280,6 +245,7 @@
   async function editarAsociado(a) {
     const nuevo = !a;
     a = a || { nombre: "", apodo: "", dorsal: "", celular: "", cumple: "", cargo: "", activo: true, alta: U.hoy() };
+    const md = U.cumpleMD(a.cumple);
     const res = await LO.modal({
       titulo: nuevo ? "Nuevo asociado" : "Editar asociado",
       ancho: "modal-ancho",
@@ -288,7 +254,9 @@
         <label class="campo"><span>Apodo (opcional)</span><input name="apodo" value="${esc(a.apodo)}"></label>
         <label class="campo"><span>Dorsal</span><input name="dorsal" inputmode="numeric" maxlength="3" value="${esc(a.dorsal)}" placeholder="Ej.: 10"></label>
         <label class="campo"><span>Celular</span><input name="celular" inputmode="tel" value="${esc(a.celular)}" placeholder="9xx xxx xxx"></label>
-        <label class="campo"><span>Cumpleaños</span><input name="cumple" type="date" value="${esc(a.cumple)}"></label>
+        <div class="campo"><span>Cumpleaños</span><div class="dia-mes">
+          <select name="cdia" aria-label="Día"><option value="">Día</option>${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${md && md[1] === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select>
+          <select name="cmes" aria-label="Mes"><option value="">Mes</option>${U.MESES.map((m, i) => `<option value="${i + 1}" ${md && md[0] === i + 1 ? "selected" : ""}>${U.cap(m)}</option>`).join("")}</select></div></div>
         <label class="campo"><span>Cargo en la Junta</span><input name="cargo" value="${esc(a.cargo)}" placeholder="Opcional"></label>
         <label class="campo"><span>Asociado desde</span><input name="alta" type="date" value="${esc(a.alta || U.hoy())}"></label>
         <label class="check col-2"><input type="checkbox" name="activo" ${a.activo ? "checked" : ""}><span>Asociado activo (cuenta para asistencia y recibe talonario)</span></label>
@@ -301,8 +269,11 @@
           const dorsal = m.querySelector("[name=dorsal]").value.trim();
           const otro = dorsal && Store.data.asociados.find(x => x.dorsal === dorsal && x.id !== a.id && x.activo);
           if (otro) { LO.toast(`El dorsal ${dorsal} ya es de ${U.nombreCorto(otro.nombre)} (regla 12: se respeta el dorsal asignado)`, "error"); return false; }
+          const cd = m.querySelector("[name=cdia]").value, cm = m.querySelector("[name=cmes]").value;
+          if (!!cd !== !!cm) { LO.toast("Para el cumpleaños elige el día y el mes", "error"); return false; }
+          if (cd && +cd > new Date(2024, +cm, 0).getDate()) { LO.toast("Ese día no existe en ese mes", "error"); return false; }
         },
-        v: m => { const g = n => m.querySelector(`[name=${n}]`); return { nombre: g("nombre").value.trim(), apodo: g("apodo").value.trim(), dorsal: g("dorsal").value.trim(), celular: g("celular").value.trim(), cumple: g("cumple").value, cargo: g("cargo").value.trim(), alta: g("alta").value || U.hoy(), activo: g("activo").checked }; }
+        v: m => { const g = n => m.querySelector(`[name=${n}]`); return { nombre: g("nombre").value.trim(), apodo: g("apodo").value.trim(), dorsal: g("dorsal").value.trim(), celular: g("celular").value.trim(), cumple: g("cdia").value ? `${U.pad(g("cmes").value)}-${U.pad(g("cdia").value)}` : "", cargo: g("cargo").value.trim(), alta: g("alta").value || U.hoy(), activo: g("activo").checked }; }
       }]
     });
     if (!res) return;
@@ -318,7 +289,7 @@
       titulo: "Acceso listo",
       html: `<p class="texto-modal">Copia este mensaje y envíaselo por WhatsApp a ${esc(U.primerNombre(a.nombre))}. La clave temporal no se vuelve a mostrar.</p>
         <pre class="mensaje">${esc(txt)}</pre>
-        ${Store.modo === "real" ? `<p class="mini">${ico("phone")} Mientras el panel esté en modo local, este acceso funciona en este dispositivo. Al activar la nube, servirá desde cualquier celular.</p>` : ""}`,
+        ${`<p class="mini">${ico("phone")} Mientras el panel esté en modo local, este acceso funciona en este dispositivo. Al activar la nube, servirá desde cualquier celular.</p>`}`,
       acciones: [{ t: "Cerrar", v: null, clase: "btn-suave" }, { t: "Copiar mensaje", v: null, antes: async () => { if (await U.copiar(txt)) LO.toast("Mensaje copiado"); } }]
     });
   }
@@ -386,7 +357,7 @@
         <div class="seg">${[["activos", "Activos"], ["inactivos", "Inactivos"], ["todos", "Todos"]].map(([k, t]) => `<button class="${verAsoc === k ? "on" : ""}" data-ver="${k}">${t} <small>${k === "todos" ? todos.length : todos.filter(a => k === "activos" ? a.activo : !a.activo).length}</small></button>`).join("")}</div>
       </div>
       ${lista.length ? `<div class="asociados">${lista.map(tarjeta).join("")}</div>` : `<div class="vacio">${ico("users")}<p>No hay asociados que coincidan.</p></div>`}
-      <p class="mini">La Junta Directiva 2025-2026 ya viene cargada. Agrega al resto del plantel con "Nuevo asociado" y dales acceso para que vean su asistencia y sus rifas.</p>`;
+      <p class="mini">La lista viene del Excel de cumpleaños del club (en rojo = inactivo). Los celulares no se cargan solos: agrégalos aquí con "Editar". Da acceso a cada asociado para que vea su asistencia y sus rifas.</p>`;
     cont.onclick = e => {
       const b = e.target.closest("[data-nuevo],[data-editar],[data-acceso],[data-ver]");
       if (!b) return;
@@ -444,25 +415,25 @@
           <form class="form" id="f-cuenta">
             <label class="campo"><span>Mi usuario corresponde al asociado</span><select name="asoc"><option value="">— Ninguno —</option>${Store.activos().map(a => `<option value="${a.id}" ${u.asociadoId === a.id ? "selected" : ""}>${esc(a.nombre)}</option>`).join("")}</select></label>
             <label class="campo"><span>Nueva clave (opcional)</span><input type="password" name="c" minlength="6" placeholder="Déjalo vacío para no cambiarla" autocomplete="new-password"></label>
+            ${Auth.esCuentaClub(u) ? `<p class="mini">${ico("phone")} Mientras el panel esté en modo local, un cambio de clave de esta cuenta vale solo en este dispositivo; en los demás sigue la clave original.</p>` : ""}
             <button class="btn btn-suave">${ico("check")}<span>Guardar mi cuenta</span></button>
           </form></section>
       </div>
       <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("phone")} Tus datos</h2><span class="mini">${(bytes / 1024).toFixed(1)} KB</span></header>
         <div class="info-modo">
-          <p><b>${Store.modo === "demo" ? "Estás en la demostración" : "Modo local"}.</b> ${Store.modo === "demo" ? "Los datos son ficticios y se guardan aparte de los reales." : "La asistencia, las rifas y los asociados se guardan en este dispositivo, no en internet. El código de la web es público; tus datos no. Descarga una copia de seguridad cada semana."}</p>
+          <p><b>Modo local.</b> La asistencia, las rifas y los asociados se guardan en este dispositivo, no en internet. El código de la web es público; tus datos no. Descarga una copia de seguridad cada semana.</p>
           <p class="mini">${ico("cloud")} Próximo paso: activar la sincronización en la nube para que todos los asociados entren desde su celular con los mismos datos.</p>
         </div>
         <div class="botonera">
           <button class="btn btn-suave" data-exportar>${ico("download")}<span>Descargar copia de seguridad</span></button>
           <label class="btn btn-suave">${ico("upload")}<span>Restaurar una copia</span><input type="file" accept="application/json,.json" data-importar hidden></label>
-          ${Store.modo === "demo" ? `<button class="btn btn-rojo" data-salir-demo>${ico("x")}<span>Salir de la demostración</span></button>` : ""}
         </div></section>
       <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("list")} Bitácora</h2><span class="mini">Últimos movimientos</span></header>
         ${Store.data.bitacora.length ? `<ul class="bitacora">${Store.data.bitacora.slice(0, 25).map(b => { const f = new Date(b.f); return `<li><time>${U.pad(f.getDate())}/${U.pad(f.getMonth() + 1)} ${U.pad(f.getHours())}:${U.pad(f.getMinutes())}</time><b>${esc(b.u)}</b><span>${esc(b.a)}</span></li>`; }).join("")}</ul>` : `<p class="mini">Aún no hay movimientos.</p>`}
       </section>
-      ${Store.modo === "real" ? `<section class="tarjeta peligro"><header class="tarjeta-cab"><h2>${ico("alert")} Zona de cuidado</h2></header>
-        <p class="mini">Borra todos los datos de este dispositivo (asociados, asistencia, rifas y cuentas). Descarga antes una copia de seguridad.</p>
-        <button class="btn btn-suave" data-borrar>${ico("trash")}<span>Borrar todos los datos</span></button></section>` : ""}`;
+      ${`<section class="tarjeta peligro"><header class="tarjeta-cab"><h2>${ico("alert")} Zona de cuidado</h2></header>
+        <p class="mini">Borra todos los datos de este dispositivo (asistencia, rifas, cambios a los asociados y cuentas de asociados) y vuelve a la lista original. Descarga antes una copia de seguridad.</p>
+        <button class="btn btn-suave" data-borrar>${ico("trash")}<span>Borrar todos los datos</span></button></section>`}`;
 
     U.$("#f-club", cont).onsubmit = e => {
       e.preventDefault(); const f = new FormData(e.target);
@@ -473,12 +444,11 @@
       e.preventDefault(); const f = new FormData(e.target);
       if (f.get("asoc") && Store.data.usuarios.some(x => x.asociadoId === f.get("asoc") && x.id !== u.id)) return LO.toast("Ese asociado ya tiene su propio usuario", "error");
       u.asociadoId = f.get("asoc") || null;
-      if (f.get("c")) { if (u.claveDemo) return LO.toast("En la demo no se cambian claves", "error"); await Auth.cambiarClave(u, f.get("c")); LO.toast("Clave actualizada"); }
+      if (f.get("c")) { await Auth.cambiarClave(u, f.get("c")); LO.toast("Clave actualizada"); }
       shell = null; Store.guardar(); LO.toast("Cuenta actualizada");
     };
     cont.onclick = async e => {
       if (e.target.closest("[data-exportar]")) { U.descargar(`la-oficina-fc-copia-${U.hoy()}.json`, JSON.stringify(Store.data, null, 1)); Store.registrar("Descargó una copia de seguridad"); Store.guardar(true); LO.toast("Copia de seguridad descargada"); }
-      if (e.target.closest("[data-salir-demo]")) { Auth.salir(); Store.salirDemo(); shell = null; LO.ir("#/ingresar"); }
       if (e.target.closest("[data-borrar]")) {
         if (!(await LO.confirmar("Borrar todos los datos", "Se eliminarán asociados, jornadas, rifas y cuentas de este dispositivo. <b>No se puede deshacer.</b>", "Borrar todo"))) return;
         localStorage.removeItem(Store.key()); Auth.salir(); Store.data = null; Store.cargar(); shell = null; LO.ir("#/ingresar");

@@ -35,6 +35,10 @@
       const m = e.target.closest("[data-mover]"); if (m) detalle(Math.max(0, Math.min(LO.CAMPUS.length - 1, +campus.dataset.i + +m.dataset.mover)));
     });
 
+    // agenda: próximo evento con cuenta regresiva y cumpleañeros del mes
+    LO.Agenda.pintarEventos(U.$("#eventos-cont"));
+    LO.Agenda.pintarCumples(U.$("#cumples-cont"));
+
     // junta directiva
     U.$("#junta-periodo").textContent = LO.JUNTA.periodo;
     U.$("#junta-nota").textContent = LO.JUNTA.nota;
@@ -89,6 +93,7 @@
     // aparición al hacer scroll
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
     U.$$(".rv").forEach(el => io.observe(el));
+    LO.Agenda.observar = el => io.observe(el);
 
     // el escudo sigue al puntero (solo escritorio)
     const esc = U.$("#escudo-heroe");
@@ -101,10 +106,24 @@
     }
   }
 
+  /* ---------------- maqueta 3D (se descarga al acercarse a Campus) ---------------- */
+  function estadio3D() {
+    const host = U.$("#estadio");
+    if (!host) return;
+    const fallo = msg => { host.classList.add("sin-3d"); U.$(".estadio-carga", host).innerHTML = `<p>${msg}</p>`; };
+    const cargar = () => import(new URL("js/estadio3d.js?v=2", document.baseURI).href)
+      .then(m => m.montar(host))
+      .catch(err => { console.error(err); fallo("No se pudo cargar la maqueta 3D. Revisa tu conexión y vuelve a cargar la página."); });
+    if (!("IntersectionObserver" in window)) return cargar();
+    const io = new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); cargar(); } }, { rootMargin: "800px 0px" });
+    io.observe(host);
+  }
+
   /* ---------------- arranque ---------------- */
   LO.Store.cargar();
   pintarSitio();
   interacciones();
+  estadio3D();
   addEventListener("hashchange", LO.enrutar);
   LO.enrutar();
 

@@ -57,10 +57,11 @@
   };
   A.ultimoDiaSemana = (ym, dia) => { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m, 0); while (d.getDay() !== dia) d.setDate(d.getDate() - 1); return U.toISO(d); };
   A.proximoCumple = a => {
-    if (!a.cumple) return null;
-    const c = U.parse(a.cumple), hoy = U.parse(U.hoy());
-    let d = new Date(hoy.getFullYear(), c.getMonth(), c.getDate());
-    if (d < hoy) d = new Date(hoy.getFullYear() + 1, c.getMonth(), c.getDate());
+    const md = U.cumpleMD(a.cumple);
+    if (!md) return null;
+    const hoy = U.parse(U.hoy());
+    let d = new Date(hoy.getFullYear(), md[0] - 1, md[1]);
+    if (d < hoy) d = new Date(hoy.getFullYear() + 1, md[0] - 1, md[1]);
     return U.toISO(d);
   };
   A.cumpleInfo = a => {

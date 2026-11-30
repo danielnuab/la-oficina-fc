@@ -31,6 +31,8 @@
   U.nombreCorto = n => { const p = String(n || "").trim().split(/\s+/); return p.length > 2 ? `${p[0]} ${p[p.length > 3 ? 2 : 1]}` : p.join(" "); };
   U.normal = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   U.azar = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+  // cumpleaños guardado como "MM-DD" (o "AAAA-MM-DD" en datos antiguos) → [mes, día]
+  U.cumpleMD = s => { const m = String(s || "").match(/(\d{1,2})-(\d{1,2})$/); return m ? [+m[1], +m[2]] : null; };
   U.diasEntre = (a, b) => Math.round((U.parse(b) - U.parse(a)) / 86400000);
   U.descargar = (nombre, contenido, tipo = "application/json") => {
     const blob = new Blob([contenido], { type: tipo });
@@ -101,40 +103,55 @@
   LO.ico = (n, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ""}</svg>`;
 
   /* ---------------- datos ---------------- */
-  const KEY = "lofc-datos-v1", KEY_DEMO = "lofc-demo-v1", KEY_MODO = "lofc-modo";
+  const KEY = "lofc-datos-v1", VERSION = 2;
+  // restos de la antigua demostración: se borran
+  ["lofc-demo-v1", "lofc-modo"].forEach(k => localStorage.removeItem(k));
 
-  function semillaAsociados() {
-    const mapa = new Map();
-    LO.JUNTA.miembros.forEach(m => {
-      if (!m.nombre) return;
-      if (mapa.has(m.nombre)) mapa.get(m.nombre).cargo += " · " + m.cargo;
-      else mapa.set(m.nombre, { id: U.uid(), nombre: m.nombre, apodo: "", dorsal: "", celular: "", cumple: "", cargo: m.cargo, activo: true, alta: U.hoy() });
-    });
-    return [...mapa.values()];
-  }
+  /* Cuenta del administrador del club. Viene en el código para que funcione en
+     cualquier dispositivo; solo se publica la huella PBKDF2 de la clave, nunca la clave. */
+  const ADMIN = { id: "adm-club", usuario: "admin", rol: "admin", asociadoId: null, debeCambiar: false,
+    sal: "7681ce42e96d3866348a1af4", hash: "c631d3930457cbbb7b734c178cde9ac522ad58f5ed063b3ca9db90b5896f04c5", creado: "2026-11-30T00:00:00.000Z" };
+
+  const semillaAsociado = s => ({ id: s.id, semilla: s.id, nombre: s.nombre, apodo: s.apodo || "", dorsal: s.dorsal || "", celular: "", cumple: s.cumple || "", cargo: s.cargo || "", activo: s.activo !== false, alta: LO.CLUB.fundacion });
+  const semillaAsociados = () => (LO.ASOCIADOS || []).map(semillaAsociado);
 
   LO.vacio = () => ({
-    v: 1, creado: new Date().toISOString(),
+    v: VERSION, creado: new Date().toISOString(),
     club: { metaCampus: 100000, cuotaRifa: 20, precioRifa: 5 },
-    usuarios: [], asociados: semillaAsociados(), jornadas: [], rifas: [], bitacora: []
+    usuarios: [{ ...ADMIN }], asociados: semillaAsociados(), jornadas: [], rifas: [], bitacora: []
   });
 
   function migrar(d) {
     const base = LO.vacio();
     d.club = Object.assign({}, base.club, d.club || {});
     ["usuarios", "asociados", "jornadas", "rifas", "bitacora"].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
+    if (!(d.v >= 2)) {
+      // 1) se anulan las cuentas de administrador creadas desde la antigua pantalla abierta
+      //    "Configura el panel"; las de asociado que dio un administrador se conservan.
+      d.usuarios = d.usuarios.filter(u => u.rol !== "admin" && u.asociadoId && !u.claveDemo);
+      // 2) la lista real de asociados reemplaza a la semilla anterior (solo la Junta),
+      //    sin perder los registros: si el nombre coincide, se conserva su id.
+      const clave = n => U.normal(n).replace(/[^a-z]/g, "");
+      LO.ASOCIADOS.forEach(s => {
+        const ya = d.asociados.find(a => !a.semilla && clave(a.nombre) === clave(s.nombre));
+        if (ya) Object.assign(ya, { semilla: s.id, cumple: ya.cumple || s.cumple, dorsal: ya.dorsal || s.dorsal || "", apodo: ya.apodo || s.apodo || "", cargo: s.cargo || ya.cargo, activo: s.activo !== false });
+        else if (!d.asociados.some(a => a.semilla === s.id || a.id === s.id)) d.asociados.push(semillaAsociado(s));
+      });
+      d.v = VERSION;
+    }
+    if (!d.usuarios.some(u => u.id === ADMIN.id)) d.usuarios.unshift({ ...ADMIN });
     return d;
   }
 
   const Store = LO.Store = {
-    modo: localStorage.getItem(KEY_MODO) === "demo" ? "demo" : "real",
+    modo: "real",
     data: null,
     _subs: [],
-    key() { return this.modo === "demo" ? KEY_DEMO : KEY; },
+    key() { return KEY; },
     cargar() {
-      const raw = localStorage.getItem(this.key());
-      if (raw) { try { this.data = migrar(JSON.parse(raw)); } catch { this.data = null; } }
-      if (!this.data) { this.data = this.modo === "demo" ? LO.demo() : LO.vacio(); this.guardar(true); }
+      const raw = localStorage.getItem(KEY);
+      if (raw) { try { const d = JSON.parse(raw); const viejo = !(d.v >= 2); this.data = migrar(d); if (viejo) this.guardar(true); } catch { this.data = null; } }
+      if (!this.data) { this.data = LO.vacio(); this.guardar(true); }
       return this.data;
     },
     guardar(silencioso) {
@@ -148,14 +165,6 @@
       const u = LO.Auth.usuario();
       this.data.bitacora.unshift({ f: new Date().toISOString(), u: u ? u.usuario : "-", a: accion });
       this.data.bitacora = this.data.bitacora.slice(0, 300);
-    },
-    entrarDemo() {
-      localStorage.setItem(KEY_MODO, "demo"); localStorage.removeItem(KEY_DEMO);
-      this.modo = "demo"; this.data = null; this.cargar();
-    },
-    salirDemo() {
-      localStorage.removeItem(KEY_MODO); localStorage.removeItem(KEY_DEMO);
-      this.modo = "real"; this.data = null; this.cargar();
     },
     reemplazar(nuevo) { this.data = migrar(nuevo); this.guardar(); },
     asociado(id) { return this.data.asociados.find(a => a.id === id); },
@@ -187,7 +196,7 @@
     async ingresar(usuario, clave) {
       const u = Store.data.usuarios.find(x => x.usuario === U.normal(usuario).replace(/\s+/g, ""));
       if (!u) return null;
-      const ok = u.claveDemo ? (Store.modo === "demo" && clave === u.claveDemo) : (await derivar(clave, u.sal)) === u.hash;
+      const ok = !!u.hash && (await derivar(clave, u.sal)) === u.hash;
       if (!ok) return null;
       sessionStorage.setItem(KEY_SES, JSON.stringify({ id: u.id, modo: Store.modo }));
       return u;
@@ -197,6 +206,7 @@
       Store.guardar();
     },
     salir() { sessionStorage.removeItem(KEY_SES); },
+    esCuentaClub(u) { return !!u && u.id === ADMIN.id; },
     usuario() {
       try {
         const s = JSON.parse(sessionStorage.getItem(KEY_SES) || "null");
@@ -205,7 +215,6 @@
       } catch { return null; }
     },
     esAdmin() { const u = this.usuario(); return !!u && u.rol === "admin"; },
-    hayAdmin() { return Store.data.usuarios.some(u => u.rol === "admin"); },
     claveTemporal() {
       const abc = "abcdefghjkmnpqrstuvwxyz23456789";
       return Array.from({ length: 7 }, () => abc[U.azar(abc.length)]).join("");

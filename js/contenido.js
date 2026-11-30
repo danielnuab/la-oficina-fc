@@ -69,6 +69,74 @@ LO.JUNTA = {
   ]
 };
 
+/* ---------- Asociados (fuente: Excel "CUMPLEAÑOS - LA OFICINA FC") ----------
+   Solo nombre, día y mes de cumpleaños, dorsal y cargo: el código de la
+   web es público, así que aquí NO van celulares, correos ni año de nacimiento.
+   cumple = "MM-DD". activo: false = nombre en rojo en el Excel. */
+LO.ASOCIADOS = [
+  {"id": "s01", "nombre": "Miguel Angel Yap Rojas", "cumple": "01-02", "activo": true},
+  {"id": "s02", "nombre": "Alvaro Hurtado Cordero", "cumple": "01-07", "activo": true},
+  {"id": "s03", "nombre": "Roger Chumbe", "cumple": "01-14", "dorsal": "16", "activo": true},
+  {"id": "s04", "nombre": "Greenscio Daniel Pérez", "cumple": "01-20", "activo": false},
+  {"id": "s05", "nombre": "Edilson Jesús Fernández", "cumple": "01-25", "activo": true},
+  {"id": "s06", "nombre": "Christiam Adriano Chung Celis", "cumple": "01-27", "dorsal": "19", "activo": true},
+  {"id": "s07", "nombre": "Jack Roland Silvano", "cumple": "01-29", "dorsal": "7", "activo": true},
+  {"id": "s08", "nombre": "Carlos Javier López Piña", "cumple": "02-11", "dorsal": "26", "activo": false},
+  {"id": "s09", "nombre": "Alfonso Núñez Arévalo", "cumple": "02-13", "dorsal": "13", "cargo": "Vocal", "activo": true},
+  {"id": "s10", "nombre": "Wagner Inga Mozombite", "cumple": "02-25", "dorsal": "9", "cargo": "Presidente", "activo": true},
+  {"id": "s11", "nombre": "Omer Tong V.", "cumple": "02-15", "dorsal": "5", "activo": true},
+  {"id": "s12", "nombre": "Luis Soria", "cumple": "03-10", "activo": false},
+  {"id": "s13", "nombre": "Julian Macedo Espinoza", "apodo": "Chompi", "cumple": "03-17", "dorsal": "88", "activo": true},
+  {"id": "s14", "nombre": "Marlo Augusto Arista Lopez", "cumple": "03-31", "activo": false},
+  {"id": "s15", "nombre": "Ender Luis Uribe Gonzales", "cumple": "03-22", "activo": true},
+  {"id": "s16", "nombre": "Alexis Celis Chota", "cumple": "04-19", "dorsal": "2", "activo": true},
+  {"id": "s17", "nombre": "Bryan Coquinche Maldonado", "cumple": "04-13", "dorsal": "54", "cargo": "Director deportivo", "activo": true},
+  {"id": "s18", "nombre": "Enoc Cahuaza", "cumple": "04-30", "dorsal": "32", "activo": true},
+  {"id": "s19", "nombre": "Pedro López Saavedra", "cumple": "04-30", "dorsal": "30", "activo": true},
+  {"id": "s20", "nombre": "Lino Vela G.", "cumple": "04-30", "dorsal": "27", "activo": true},
+  {"id": "s21", "nombre": "James Raul Merino R.", "cumple": "05-01", "activo": false},
+  {"id": "s22", "nombre": "Augusto Villasis del A.", "cumple": "05-11", "activo": true},
+  {"id": "s23", "nombre": "Leandro A. Vasquez G.", "cumple": "06-03", "dorsal": "26", "activo": true},
+  {"id": "s24", "nombre": "Wagner Olmedo", "cumple": "06-07", "activo": false},
+  {"id": "s25", "nombre": "Paul Louis Valles Paredes", "cumple": "06-17", "dorsal": "4", "cargo": "Director contable", "activo": true},
+  {"id": "s26", "nombre": "Darlyng F. Pérez Guevara", "cumple": "06-18", "dorsal": "18", "cargo": "Tesorero", "activo": true},
+  {"id": "s27", "nombre": "Herman Quispe Ortiz", "cumple": "06-22", "activo": false},
+  {"id": "s28", "nombre": "Kengi Makey Rojas Castro", "cumple": "06-19", "activo": true},
+  {"id": "s29", "nombre": "Ruller Omar López Reátegui", "cumple": "07-28", "dorsal": "17", "cargo": "Director de marketing y publicidad", "activo": true},
+  {"id": "s30", "nombre": "Danny Vásquez", "cumple": "08-05", "activo": false},
+  {"id": "s31", "nombre": "Dany Brad Vargas T.", "cumple": "08-06", "dorsal": "7", "activo": false},
+  {"id": "s32", "nombre": "Misael Saldaña Rojas", "cumple": "08-10", "activo": true},
+  {"id": "s33", "nombre": "Henry Roy Barbarán Rod.", "cumple": "08-15", "dorsal": "14", "activo": true},
+  {"id": "s34", "nombre": "Daniel Augusto Núñez Arévalo", "cumple": "08-15", "dorsal": "23", "cargo": "Director jurídico", "activo": true},
+  {"id": "s35", "nombre": "Miguel Angel Alava Flores", "cumple": "08-15", "activo": true},
+  {"id": "s36", "nombre": "Kevin Marin Gonzales", "cumple": "08-31", "activo": true},
+  {"id": "s37", "nombre": "Rafael Vela Vela", "cumple": "09-03", "dorsal": "28", "activo": true},
+  {"id": "s38", "nombre": "Arnold Angulo", "cumple": "09-18", "dorsal": "75", "activo": true},
+  {"id": "s39", "nombre": "Yul Leo Tuesta", "cumple": "10-11", "activo": false},
+  {"id": "s40", "nombre": "Fausto Luis Inuma Flores", "cumple": "10-16", "dorsal": "12", "cargo": "Coordinador ejecutivo · Capitán", "activo": true},
+  {"id": "s41", "nombre": "Henry W. Mozombite N.", "cumple": "10-18", "activo": true},
+  {"id": "s42", "nombre": "Jhon Bred", "cumple": "10-20", "dorsal": "6", "activo": true},
+  {"id": "s43", "nombre": "Samir Segovia", "cumple": "10-27", "activo": true},
+  {"id": "s45", "nombre": "Wilfredo Guevara", "cumple": "11-14", "dorsal": "6", "activo": true},
+  {"id": "s46", "nombre": "Teddy H. Gomez Chavez", "cumple": "11-22", "dorsal": "29", "activo": true},
+  {"id": "s48", "nombre": "Enrique Bustamante Atoche", "cumple": "12-04", "activo": true},
+  {"id": "s49", "nombre": "Renzo David López Soria", "cumple": "12-05", "activo": false},
+  {"id": "s50", "nombre": "Elwin Euler Meza Gonzales", "cumple": "12-13", "activo": true},
+  {"id": "s51", "nombre": "Elias Eusebio Huamán S.", "cumple": "12-16", "activo": false},
+  {"id": "s52", "nombre": "José Luis Torero del Castillo", "cumple": "12-17", "activo": false},
+  {"id": "s53", "nombre": "Dany Perales", "cumple": "12-17", "dorsal": "10", "activo": true},
+  {"id": "s54", "nombre": "Diego Soria", "cumple": "12-22", "dorsal": "22", "activo": true},
+  {"id": "s55", "nombre": "Frank Cody", "cumple": "12-21", "activo": true}
+];
+
+/* ---------- Eventos del club (la portada muestra el próximo con su cuenta regresiva) ----------
+   fecha "AAAA-MM-DD"; hora "HH:MM" opcional (hora de Perú). Sin hora, el reloj llega a cero
+   al empezar el día y ese día muestra "¡Es hoy!". */
+LO.EVENTOS = [
+  { id: "sorteo-ps5-2027", t: "Gran sorteo de una PS5", corto: "Sorteo PS5", fecha: "2027-01-30", hora: "", lugar: "Yurimaguas",
+    d: "El club sortea una consola PS5. Pregúntale a cualquier asociado cómo participar.", premio: "ps5" }
+];
+
 /* ---------- Reglamento completo (se muestra dentro del panel) ---------- */
 LO.REGLAMENTO = [
   {

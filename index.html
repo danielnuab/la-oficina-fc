@@ -18,7 +18,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilos.css?v=1">
+  <link rel="stylesheet" href="css/estilos.css?v=2">
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/+esm" } }</script>
 </head>
 <body>
   <a class="saltar" href="#historia">Saltar al contenido</a>
@@ -29,9 +30,11 @@
       <a class="marca" href="#inicio"><img src="assets/escudo-claro.png" alt="Escudo de La Oficina FC"><span>La Oficina<small>Fútbol Club</small></span></a>
       <nav class="menu" id="menu">
         <a href="#historia">El club</a>
+        <a href="#eventos">Eventos</a>
+        <a href="#cumpleanos">Cumpleaños</a>
+        <a href="#campus">Campus 3D</a>
         <a href="#ruta">Hoja de ruta</a>
-        <a href="#campus">Campus</a>
-        <a href="#junta">Junta directiva</a>
+        <a href="#junta">Junta</a>
         <a href="#normas">Normas</a>
       </nav>
       <a class="btn btn-rojo btn-sm cab-panel" href="#/ingresar"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Panel de asociados</span></a>
@@ -70,6 +73,15 @@
       <span>Deporte</span><i>✦</i><span>Respeto</span><i>✦</i><span>Trabajo en equipo</span><i>✦</i><span>Lunes y viernes</span><i>✦</i><span>Fair play</span><i>✦</i><span>Yurimaguas</span><i>✦</i>
     </div></div>
 
+    <section class="seccion oscura agenda" id="agenda">
+      <div class="contenedor">
+        <div class="ancla" id="eventos"></div>
+        <div id="eventos-cont"></div>
+        <div class="ancla" id="cumpleanos"></div>
+        <div class="cumples-bloque" id="cumples-cont"></div>
+      </div>
+    </section>
+
     <section class="seccion" id="historia">
       <div class="contenedor dos-col">
         <div class="rv">
@@ -97,8 +109,30 @@
         <div class="cab-seccion rv">
           <p class="ceja">El gran proyecto</p>
           <h2 class="titulo">Campus La Oficina</h2>
-          <p class="bajada">La casa propia del club, donde se ejecutarán sus pilares. Cada rifa, pollada y torneo benéfico suma para construirlo.</p>
+          <p class="bajada">La casa propia del club, donde se ejecutarán sus pilares. Cada rifa, pollada y torneo benéfico suma para construirlo. Así lo soñamos: recórrelo en 3D.</p>
         </div>
+        <div class="estadio rv" id="estadio">
+          <div class="estadio-lienzo"></div>
+          <div class="estadio-pines"></div>
+          <div class="estadio-carga"><span class="giro" aria-hidden="true"></span><p>Levantando las tribunas…</p></div>
+          <div class="estadio-ui">
+            <div class="eu-arriba">
+              <span class="eu-chip"><b>Maqueta 3D</b><span>Diseño referencial</span></span>
+              <div class="eu-seg" role="group" aria-label="Hora del día"><button data-hora="dia">Día</button><button data-hora="noche">Noche</button></div>
+            </div>
+            <div class="eu-abajo">
+              <div class="eu-vistas" role="group" aria-label="Vistas">
+                <button data-vista="aerea" class="on">Vista aérea</button><button data-vista="tribuna">Desde la tribuna</button><button data-vista="cancha">A ras de cancha</button><button data-vista="sede">6 vs 6 y sede</button>
+              </div>
+              <div class="eu-zoom">
+                <button data-zoom="+" aria-label="Acercar">+</button><button data-zoom="-" aria-label="Alejar">−</button>
+                <button data-completa aria-label="Pantalla completa"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+              </div>
+            </div>
+            <p class="eu-ayuda">Arrastra para girar · pellizca o usa + y − para acercar · toca los números</p>
+          </div>
+        </div>
+        <p class="mini estadio-nota rv">Maqueta conceptual para soñar en grande. El diseño definitivo lo harán los arquitectos e ingenieros del club en la etapa 4, "Proyecto de diseño".</p>
         <div class="campus rv" id="campus-linea"></div>
       </div>
     </section>
@@ -136,7 +170,7 @@
     <footer class="pie">
       <div class="contenedor pie-in">
         <div class="pie-marca"><img src="assets/escudo-completo.png" alt="La Oficina FC"><p>¡Somos la oficina del fútbol!</p></div>
-        <div><h4>El club</h4><a href="#historia">Historia</a><a href="#ruta">Hoja de ruta</a><a href="#campus">Campus La Oficina</a><a href="#junta">Junta directiva</a></div>
+        <div><h4>El club</h4><a href="#historia">Historia</a><a href="#eventos">Eventos</a><a href="#cumpleanos">Cumpleaños</a><a href="#ruta">Hoja de ruta</a><a href="#campus">Campus La Oficina</a><a href="#junta">Junta directiva</a></div>
         <div><h4>Documentos</h4><div id="pie-docs"></div></div>
         <div><h4>Jornadas</h4><p>Lunes y viernes · 6 vs 6</p><p>11 vs 11 mensual en el Estadio Municipal "Ricardo Cruzalegui"</p><p>Yurimaguas, Loreto</p></div>
       </div>
@@ -147,12 +181,12 @@
   <!-- ===================== PANEL ===================== -->
   <div id="app" hidden></div>
 
-  <script src="js/contenido.js?v=1"></script>
-  <script src="js/nucleo.js?v=1"></script>
-  <script src="js/demo.js?v=1"></script>
-  <script src="js/asistencia.js?v=1"></script>
-  <script src="js/rifas.js?v=1"></script>
-  <script src="js/panel.js?v=1"></script>
-  <script src="js/sitio.js?v=1"></script>
+  <script src="js/contenido.js?v=2"></script>
+  <script src="js/nucleo.js?v=2"></script>
+  <script src="js/asistencia.js?v=2"></script>
+  <script src="js/rifas.js?v=2"></script>
+  <script src="js/agenda.js?v=2"></script>
+  <script src="js/panel.js?v=2"></script>
+  <script src="js/sitio.js?v=2"></script>
 </body>
 </html>
