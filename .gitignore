@@ -3,3 +3,6 @@
 *.xls
 *.csv
 .claude/
+
+# Borradores de diseño (no se publican)
+_modelos/

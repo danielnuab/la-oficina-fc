@@ -355,7 +355,9 @@
             <div id="equipos">${equipos()}</div>
             <label class="campo"><span>Nota de la jornada</span><textarea rows="2" data-nota placeholder="Ej.: resultado, cancha, quién recaudó el alquiler" ${admin ? "" : "disabled"}>${esc(j.nota || "")}</textarea></label>
           </section>
-        </div>`;
+        </div>
+        ${j.cerrada ? LO.Convocados.html(j) : ""}`;
+      if (j.cerrada) LO.Convocados.pintar(cont, j);
     };
 
     const refrescar = id => {
@@ -376,10 +378,13 @@
       Store.guardar(true);
       A.presentesDe(j).forEach(refrescar);
       refrescar(id);
+      if (j.cerrada) LO.Convocados.pintar(cont, j);
     };
 
     pintar();
     cont.onclick = async e => {
+      if (e.target.closest("[data-conv-compartir]")) return LO.Convocados.compartir(cont, j);
+      if (e.target.closest("[data-conv-descargar]")) return LO.Convocados.descargar(cont, j);
       if (!admin) return;
       const b = e.target.closest("[data-est],[data-toggle],[data-borrar],[data-editar],[data-reorden],[data-cerrar]");
       if (!b) return;
@@ -390,7 +395,7 @@
         Object.keys(j.registros).forEach(id => { if (["P", "T"].includes(j.registros[id].e)) delete j.registros[id]; });
         Store.guardar(true); return pintar();
       }
-      if (b.dataset.cerrar !== undefined) { j.cerrada = !j.cerrada; Store.registrar(`${j.cerrada ? "Cerró" : "Reabrió"} la lista del ${U.fechaNum(j.fecha)}`); Store.guardar(true); LO.toast(j.cerrada ? "Lista cerrada" : "Lista reabierta"); return pintar(); }
+      if (b.dataset.cerrar !== undefined) { j.cerrada = !j.cerrada; Store.registrar(`${j.cerrada ? "Cerró" : "Reabrió"} la lista del ${U.fechaNum(j.fecha)}`); Store.guardar(true); LO.toast(j.cerrada ? "Lista cerrada: abajo tienes la lista de convocados para compartir" : "Lista reabierta"); pintar(); if (j.cerrada) cont.querySelector("#convocados")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       if (b.dataset.borrar !== undefined) {
         if (!(await LO.confirmar("Eliminar jornada", `Se borrará la jornada del ${U.fechaLarga(j.fecha)} con todos sus registros. No se puede deshacer.`, "Eliminar"))) return;
         Store.data.jornadas = Store.data.jornadas.filter(x => x.id !== j.id);
