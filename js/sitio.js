@@ -83,6 +83,48 @@
         <p>¿Tu empresa quiere acompañar al club? Conversa con la Junta Directiva.</p>
       </a>`;
 
+    // uniforme de la temporada: vitrina con puntos sobre cada pieza, conjunto completo y ficha
+    const UNI = LO.UNIFORME, uni = U.$("#uni");
+    uni.innerHTML = `
+      <figure class="uni-foto uni-conjunto rv" style="--d:0ms">
+        <button class="uni-ampliar" data-uni-ver="assets/uniforme/conjunto-2026.jpg" aria-label="Ampliar el conjunto completo">
+          <img src="assets/uniforme/conjunto-2026.jpg" alt="Uniforme ${UNI.temporada} completo en un maniquí: camiseta negra con mangas rojas, short negro y medias rojas" loading="lazy" width="436" height="948">
+        </button>
+        <figcaption>Conjunto completo</figcaption>
+      </figure>
+      <figure class="uni-foto uni-vitrina rv" style="--d:120ms">
+        <div class="uni-escena">
+          <button class="uni-ampliar" data-uni-ver="assets/uniforme/vitrina-2026.jpg" aria-label="Ampliar la vitrina">
+            <img src="assets/uniforme/vitrina-2026.jpg" alt="Uniforme ${UNI.temporada} en una vitrina de museo" loading="lazy" width="1200" height="1312">
+          </button>
+          ${UNI.piezas.map((p, i) => `<button class="uni-pin" data-pin="${i}" style="left:${p.x}%;top:${p.y}%;--k:${i}" aria-label="${esc(p.t)}"><span>${i + 1}</span><em>${esc(p.t)}</em></button>`).join("")}
+        </div>
+        <figcaption>Toca los números para ver cada detalle</figcaption>
+      </figure>
+      <div class="uni-ficha rv" style="--d:240ms">
+        <ol class="uni-piezas">${UNI.piezas.map((p, i) => `<li data-pin="${i}"><span class="uni-n">${i + 1}</span><div><h3>${esc(p.t)}</h3><p>${esc(p.d)}</p></div></li>`).join("")}</ol>
+        <div class="uni-paleta">${UNI.colores.map(c => `<span><i style="--c:${c.c}"></i>${esc(c.t)}</span>`).join("")}</div>
+        <p class="uni-marca"><span data-swoosh></span><span>Indumentaria oficial · Temporada ${UNI.temporada}</span></p>
+      </div>`;
+    uni.querySelector("[data-swoosh]").innerHTML = LO.SWOOSH;
+    const marcar = i => uni.querySelectorAll("[data-pin]").forEach(el => el.classList.toggle("on", el.dataset.pin === String(i)));
+    uni.addEventListener("pointerover", e => { const p = e.target.closest("[data-pin]"); if (p) marcar(p.dataset.pin); });
+    uni.addEventListener("pointerleave", () => marcar(null));
+    uni.addEventListener("focusin", e => { const p = e.target.closest("[data-pin]"); if (p) marcar(p.dataset.pin); });
+    uni.addEventListener("click", e => {
+      const p = e.target.closest(".uni-pin");
+      if (p) { const on = p.classList.contains("on") && p.dataset.toque; uni.querySelectorAll(".uni-pin").forEach(x => delete x.dataset.toque); if (on) marcar(null); else { marcar(p.dataset.pin); p.dataset.toque = "1"; } return; }
+      const v = e.target.closest("[data-uni-ver]");
+      if (!v) return;
+      const visor = document.createElement("div");
+      visor.className = "cw-visor"; visor.setAttribute("role", "dialog"); visor.setAttribute("aria-label", `Uniforme ${UNI.temporada}`);
+      visor.innerHTML = `<img src="${v.dataset.uniVer}" alt=""><button class="btn-icono cw-cerrar" aria-label="Cerrar">${ico("x")}</button>`;
+      const cerrar = () => { visor.remove(); removeEventListener("keydown", tecla); document.body.classList.remove("sin-scroll"); };
+      const tecla = ev => { if (ev.key === "Escape") cerrar(); };
+      visor.addEventListener("click", cerrar); addEventListener("keydown", tecla);
+      document.body.append(visor); document.body.classList.add("sin-scroll");
+    });
+
     // la última lista de convocados (la publica el panel al cerrar la lista)
     LO.Convocados.web(U.$("#convocados-web"));
     LO.alVolverAlSitio = () => LO.Convocados.web(U.$("#convocados-web")).catch(() => {});

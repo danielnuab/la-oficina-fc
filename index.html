@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilos.css?v=8">
+  <link rel="stylesheet" href="css/estilos.css?v=9">
   <link rel="preload" as="image" href="assets/escudo-claro.png">
   <script>/* el telón de ingreso solo en la web pública (no al abrir directo el panel) y si se permiten animaciones */
     if (!/^#\//.test(location.hash) && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("js", "telon-activo");</script>
@@ -68,6 +68,7 @@
       <a class="marca" href="#inicio"><img src="assets/escudo-claro.png" alt="Escudo de La Oficina FC"><span>La Oficina<small>Fútbol Club</small></span></a>
       <nav class="menu" id="menu">
         <a href="#historia">El club</a>
+        <a href="#uniforme">Uniforme</a>
         <a href="#convocados-web" id="nav-convocados" hidden>Convocados</a>
         <a href="#eventos">Eventos</a>
         <a href="#cumpleanos">Cumpleaños</a>
@@ -151,6 +152,19 @@
           <div id="historia-texto" class="prosa"></div>
         </div>
         <div class="valores" id="valores"></div>
+      </div>
+    </section>
+
+    <section class="seccion uniforme" id="uniforme">
+      <div class="contenedor">
+        <div class="uni-cab rv">
+          <div>
+            <p class="ceja">Temporada 2026</p>
+            <h2 class="titulo">Uniforme <span class="rojo">2026</span></h2>
+          </div>
+          <p class="bajada">Negro de gala, rojo de pasión y detalles en dorado. La piel con la que La Oficina sale a la cancha esta temporada.</p>
+        </div>
+        <div class="uni" id="uni"></div>
       </div>
     </section>
 
@@ -250,7 +264,7 @@
     <footer class="pie">
       <div class="contenedor pie-in">
         <div class="pie-marca"><img src="assets/escudo-completo.png" alt="La Oficina FC"><p>¡Somos la oficina del fútbol!</p><span class="pie-kit"><span data-swoosh></span>Indumentaria oficial</span></div>
-        <div><h4>El club</h4><a href="#historia">Historia</a><a href="#eventos">Eventos</a><a href="#cumpleanos">Cumpleaños</a><a href="#ruta">Hoja de ruta</a><a href="#campus">Campus La Oficina</a><a href="#junta">Junta directiva</a><a href="#patrocinadores">Patrocinadores</a></div>
+        <div><h4>El club</h4><a href="#historia">Historia</a><a href="#uniforme">Uniforme 2026</a><a href="#eventos">Eventos</a><a href="#cumpleanos">Cumpleaños</a><a href="#ruta">Hoja de ruta</a><a href="#campus">Campus La Oficina</a><a href="#junta">Junta directiva</a><a href="#patrocinadores">Patrocinadores</a></div>
         <div><h4>Documentos</h4><div id="pie-docs"></div></div>
         <div><h4>Jornadas</h4><p>Lunes y viernes · 6 vs 6</p><p>11 vs 11 mensual en el Estadio Municipal "Ricardo Cruzalegui"</p><p>Yurimaguas, Loreto</p></div>
       </div>
@@ -261,14 +275,14 @@
   <!-- ===================== PANEL ===================== -->
   <div id="app" hidden></div>
 
-  <script src="js/contenido.js?v=8"></script>
-  <script src="js/nucleo.js?v=8"></script>
-  <script src="js/asistencia.js?v=8"></script>
-  <script src="js/convocados.js?v=8"></script>
-  <script src="js/foto.js?v=8"></script>
-  <script src="js/rifas.js?v=8"></script>
-  <script src="js/agenda.js?v=8"></script>
-  <script src="js/panel.js?v=8"></script>
-  <script src="js/sitio.js?v=8"></script>
+  <script src="js/contenido.js?v=9"></script>
+  <script src="js/nucleo.js?v=9"></script>
+  <script src="js/asistencia.js?v=9"></script>
+  <script src="js/convocados.js?v=9"></script>
+  <script src="js/foto.js?v=9"></script>
+  <script src="js/rifas.js?v=9"></script>
+  <script src="js/agenda.js?v=9"></script>
+  <script src="js/panel.js?v=9"></script>
+  <script src="js/sitio.js?v=9"></script>
 </body>
 </html>

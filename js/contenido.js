@@ -228,3 +228,23 @@ LO.PATROCINADORES = [
 
 /* La marca deportiva del club: el swoosh de Nike, en rojo */
 LO.SWOOSH = `<svg class="swoosh" viewBox="0 7.4 24 9.2" fill="currentColor" role="img" aria-label="Nike"><path d="M24 7.8L6.442 15.276c-1.456.616-2.679.925-3.668.925-1.12 0-1.933-.392-2.437-1.177-.317-.504-.41-1.143-.28-1.918.13-.775.476-1.6 1.036-2.478.467-.71 1.232-1.643 2.297-2.8a6.122 6.122 0 0 0-.784 1.848c-.28 1.195-.028 2.072.756 2.632.373.261.886.392 1.54.392.522 0 1.11-.084 1.764-.252L24 7.8z"/></svg>`;
+
+/* Uniforme 2026 (fotos en assets/uniforme; originales en la carpeta Uniforme).
+   x, y = posición del punto sobre la foto de la vitrina, en % */
+LO.UNIFORME = {
+  temporada: 2026,
+  piezas: [
+    { t: "Escudo dorado", d: "El escudo del club en dorado, a la altura del corazón.", x: 57.1, y: 34.7 },
+    { t: "Swoosh dorado", d: "La marca deportiva del club, en dorado sobre el negro.", x: 46.1, y: 34.1 },
+    { t: "Cuello en V", d: "Rojo, con un filete dorado que enmarca el escote.", x: 50.5, y: 27.8 },
+    { t: "Mangas y costados rojos", d: "Una línea blanca dibuja el pecho y separa el negro del rojo.", x: 63.6, y: 40.2 },
+    { t: "Short negro", d: "Con ribete rojo, escudo y swoosh dorados.", x: 44.4, y: 77.2 },
+    { t: "Medias rojas", d: "Rojo pleno, con el swoosh en blanco.", x: 68, y: 63.4 }
+  ],
+  colores: [
+    { t: "Negro", c: "#151417" },
+    { t: "Rojo", c: "#c8161d" },
+    { t: "Dorado", c: "#e2b53c" },
+    { t: "Blanco", c: "#f4f1ec" }
+  ]
+};
