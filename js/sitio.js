@@ -1,0 +1,114 @@
+/* =========================================================
+   Sitio público + arranque de la aplicación
+   ========================================================= */
+(function () {
+  const { U } = LO;
+  const ico = LO.ico, esc = U.esc;
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function pintarSitio() {
+    // historia y valores
+    U.$("#historia-texto").innerHTML = LO.CLUB.historia.map(p => `<p>${esc(p)}</p>`).join("");
+    U.$("#valores").innerHTML = LO.CLUB.valores.map((v, i) => `<div class="valor rv" style="--d:${i * 90}ms"><span class="valor-num">0${i + 1}</span><h3>${esc(v.t)}</h3><p>${esc(v.d)}</p></div>`).join("");
+
+    // matriz de la hoja de ruta
+    U.$("#matriz-ruta").innerHTML = `
+      <div class="mr-cab"><span></span>${LO.HORIZONTES.map((h, i) => `<span class="mr-h"><i>${i + 1}</i>${h}</span>`).join("")}</div>
+      ${LO.PILARES.map(p => `<div class="mr-fila"><h3>${esc(p.t)}</h3>${p.items.map((it, i) => `<div class="mr-celda ${/sitio web/i.test(it) ? "hecho" : ""}" style="--d:${i * 70}ms"><span class="mr-tag">${LO.HORIZONTES[i]}</span><p>${esc(it)}</p>${/sitio web/i.test(it) ? `<em>${ico("check")} En marcha: esta web</em>` : ""}</div>`).join("")}</div>`).join("")}`;
+
+    // línea del campus
+    const campus = U.$("#campus-linea");
+    campus.innerHTML = `
+      <ol class="cl-pasos" role="tablist">${LO.CAMPUS.map((c, i) => `<li><button role="tab" class="${i === 0 ? "on" : ""}" data-paso="${i}" aria-selected="${i === 0}"><span class="cl-n">${i + 1}</span><span class="cl-t">${esc(c.t)}</span></button></li>`).join("")}</ol>
+      <div class="cl-detalle" id="cl-detalle"></div>`;
+    const detalle = i => {
+      const c = LO.CAMPUS[i];
+      U.$("#cl-detalle").innerHTML = `<div class="cl-card"><span class="cl-etapa">Etapa ${i + 1} de ${LO.CAMPUS.length}</span><h3>${esc(c.t)}</h3><p>${esc(c.d)}</p>
+        <div class="cl-prog"><i style="width:${((i + 1) / LO.CAMPUS.length * 100).toFixed(0)}%"></i></div>
+        <div class="cl-nav"><button class="btn-icono" data-mover="-1" ${i === 0 ? "disabled" : ""} aria-label="Etapa anterior">${ico("chevL")}</button><button class="btn-icono" data-mover="1" ${i === LO.CAMPUS.length - 1 ? "disabled" : ""} aria-label="Etapa siguiente">${ico("chevR")}</button></div></div>`;
+      campus.querySelectorAll("[data-paso]").forEach((b, k) => { b.classList.toggle("on", k === i); b.classList.toggle("pasado", k < i); b.setAttribute("aria-selected", k === i); });
+      campus.dataset.i = i;
+    };
+    detalle(0);
+    campus.addEventListener("click", e => {
+      const b = e.target.closest("[data-paso]"); if (b) return detalle(+b.dataset.paso);
+      const m = e.target.closest("[data-mover]"); if (m) detalle(Math.max(0, Math.min(LO.CAMPUS.length - 1, +campus.dataset.i + +m.dataset.mover)));
+    });
+
+    // junta directiva
+    U.$("#junta-periodo").textContent = LO.JUNTA.periodo;
+    U.$("#junta-nota").textContent = LO.JUNTA.nota;
+    U.$("#junta-grid").innerHTML = LO.JUNTA.miembros.map((m, i) => `
+      <button class="carta rv ${m.nombre ? "" : "vacante"} ${i === 0 ? "destacada" : ""}" style="--d:${(i % 4) * 70}ms" aria-label="${esc(m.cargo)}: ${esc(m.nombre || "por designar")}">
+        <span class="carta-in">
+          <span class="carta-cara">
+            <span class="carta-ini">${m.nombre ? U.iniciales(m.nombre.replace(/\b[A-Z]\.\s?/g, "")) : "?"}</span>
+            <span class="carta-cargo">${esc(m.cargo)}</span>
+            <span class="carta-nom">${esc(m.nombre || "Por designar")}</span>
+          </span>
+          <span class="carta-dorso">
+            <span class="carta-cargo">${esc(m.cargo)}</span>
+            <ul>${m.f.map(f => `<li>${esc(f)}</li>`).join("")}</ul>
+          </span>
+        </span>
+      </button>`).join("");
+    U.$("#junta-grid").addEventListener("click", e => { const c = e.target.closest(".carta"); if (c) c.classList.toggle("girada"); });
+
+    // documentos
+    const iconoDoc = { ruta: "map", junta: "users", normas: "flag", whatsapp: "msg" };
+    U.$("#docs").innerHTML = LO.ENLACES.map((l, i) => `<a class="doc rv" style="--d:${i * 80}ms" href="${l.url}" target="_blank" rel="noopener">
+      <span class="doc-ico">${ico(iconoDoc[l.icono])}</span><span class="doc-num">0${i + 1}</span>
+      <h3>${esc(l.t)}</h3><p>${esc(l.d)}</p><span class="doc-ir">Ver documento ${ico("external")}</span></a>`).join("");
+    U.$("#pie-docs").innerHTML = LO.ENLACES.map(l => `<a href="${l.url}" target="_blank" rel="noopener">${esc(l.t)}</a>`).join("");
+    U.$("#anio").textContent = new Date().getFullYear();
+
+    // datos del héroe
+    const dias = U.diasEntre(LO.CLUB.fundacion, U.hoy());
+    const elDias = U.$("#dias-club");
+    const prox = LO.Asis.proximaJornada();
+    U.$("#prox-jornada").textContent = prox === U.hoy() ? "¡Hoy!" : U.cap(U.fechaCorta(prox));
+    if (quieto) elDias.textContent = dias.toLocaleString("es-PE");
+    else {
+      const t0 = performance.now();
+      const paso = t => { const k = Math.min(1, (t - t0) / 1600); elDias.textContent = Math.round(dias * (1 - Math.pow(1 - k, 3))).toLocaleString("es-PE"); if (k < 1) requestAnimationFrame(paso); };
+      requestAnimationFrame(paso);
+    }
+  }
+
+  function interacciones() {
+    // cabecera al hacer scroll
+    const cab = U.$("#cabecera");
+    const alScroll = () => cab.classList.toggle("solida", scrollY > 30);
+    addEventListener("scroll", alScroll, { passive: true }); alScroll();
+
+    // menú móvil
+    const btn = U.$("#menu-btn"), menu = U.$("#menu");
+    btn.addEventListener("click", () => { const abierto = menu.classList.toggle("abierto"); btn.setAttribute("aria-expanded", abierto); cab.classList.toggle("menu-abierto", abierto); });
+    menu.addEventListener("click", e => { if (e.target.closest("a")) { menu.classList.remove("abierto"); cab.classList.remove("menu-abierto"); btn.setAttribute("aria-expanded", false); } });
+
+    // aparición al hacer scroll
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+    U.$$(".rv").forEach(el => io.observe(el));
+
+    // el escudo sigue al puntero (solo escritorio)
+    const esc = U.$("#escudo-heroe");
+    if (!quieto && matchMedia("(pointer:fine)").matches && esc) {
+      addEventListener("pointermove", e => {
+        if (document.body.classList.contains("modo-app")) return;
+        const x = (e.clientX / innerWidth - 0.5), y = (e.clientY / innerHeight - 0.5);
+        esc.style.transform = `translate3d(${x * -14}px, ${y * -10}px, 0) rotateY(${x * 10}deg) rotateX(${y * -8}deg)`;
+      }, { passive: true });
+    }
+  }
+
+  /* ---------------- arranque ---------------- */
+  LO.Store.cargar();
+  pintarSitio();
+  interacciones();
+  addEventListener("hashchange", LO.enrutar);
+  LO.enrutar();
+
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
+})();

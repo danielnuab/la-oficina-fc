@@ -1,0 +1,499 @@
+/* =========================================================
+   Panel: ingreso, estructura, inicio, asociados,
+   reglamento y ajustes.
+   ========================================================= */
+(function () {
+  const { U, Store, Auth } = LO;
+  const ico = LO.ico, esc = U.esc;
+  const P = LO.Panel = {};
+
+  /* ---------------- piezas visuales ---------------- */
+  P.anillo = (pct, centro, sub) => {
+    const r = 52, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, pct || 0));
+    return `<div class="anillo" style="--c:${c.toFixed(1)};--o:${(c * (1 - v / 100)).toFixed(1)}">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}" class="an-fondo"/><circle cx="60" cy="60" r="${r}" class="an-valor"/></svg>
+      <div class="an-txt"><b>${centro}</b><small>${sub}</small></div></div>`;
+  };
+  P.barras = js => {
+    if (!js.length) return `<div class="vacio-mini">${ico("calendar")}<span>Aún no hay jornadas registradas.</span></div>`;
+    const datos = js.slice(-14).map(j => ({ j, n: LO.Asis.presentesDe(j).length }));
+    const max = Math.max(6, ...datos.map(d => d.n));
+    return `<div class="barras">${datos.map(d => `<a class="barra-col t-${d.j.tipo}" href="#/panel/lista/${d.j.id}" title="${U.cap(U.fechaLarga(d.j.fecha))}: ${d.n} presentes (${LO.TIPOS[d.j.tipo].t})">
+      <span class="bc-n">${d.n}</span><span class="bc-b" style="--h:${(100 * d.n / max).toFixed(1)}%"></span><span class="bc-f">${U.parse(d.j.fecha).getDate()}<small>${U.DIAS[U.parse(d.j.fecha).getDay()].slice(0, 2)}</small></span></a>`).join("")}</div>
+      <div class="leyenda"><span><i class="punto t-recreativo"></i>Recreativo</span><span><i class="punto t-reto"></i>Reto oficial</span><span><i class="punto t-entreno"></i>11 vs 11</span><span><i class="punto t-reunion"></i>Reunión</span></div>`;
+  };
+  const saludo = () => { const h = new Date().getHours(); return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches"; };
+  const nombreUsuario = u => { const a = u && Store.asociado(u.asociadoId); return a ? U.primerNombre(a.nombre) : (u ? u.usuario : ""); };
+
+  /* ---------------- ingreso ---------------- */
+  P.login = () => {
+    const app = U.$("#app");
+    const demo = Store.modo === "demo";
+    const configurar = !demo && !Auth.hayAdmin();
+    let rol = "admin";
+    app.innerHTML = `
+      <div class="ingreso">
+        <div class="ingreso-arte" aria-hidden="true">
+          <div class="hoja h1"></div><div class="hoja h2"></div><div class="hoja h3"></div>
+          <img src="assets/escudo.png" alt="" class="ingreso-escudo">
+          <p class="ingreso-lema">${esc(LO.CLUB.lema)}</p>
+        </div>
+        <div class="ingreso-panel">
+          <a class="volver" href="#/">${ico("chevL")} Volver a la web</a>
+          <div class="ingreso-caja">
+            <img src="assets/escudo-claro.png" alt="" class="ingreso-mini">
+            ${configurar ? `
+              <p class="ceja">Primera vez</p>
+              <h1>Configura el panel del club</h1>
+              <p class="sub">Crea la cuenta del administrador. Con ella registrarás la asistencia, las rifas y darás acceso a los asociados.</p>
+              <form id="f-setup" class="form" autocomplete="off">
+                <label class="campo"><span>Usuario del administrador</span><input name="u" required minlength="3" placeholder="Ej.: directiva" autocapitalize="none"></label>
+                <label class="campo"><span>Clave</span><input name="c" type="password" required minlength="6" placeholder="Mínimo 6 caracteres"></label>
+                <label class="campo"><span>Repite la clave</span><input name="c2" type="password" required minlength="6"></label>
+                <button class="btn btn-rojo btn-bloque" type="submit">${ico("shield")}<span>Crear administrador</span></button>
+              </form>
+              <div class="separador"><span>o</span></div>
+              <button class="btn btn-suave btn-bloque" data-demo>${ico("play")}<span>Explorar con datos de ejemplo</span></button>
+            ` : `
+              <p class="ceja">${demo ? "Demostración" : "Panel de asociados"}</p>
+              <h1>Ingresar</h1>
+              <div class="seg-rol" role="tablist">
+                <button type="button" class="on" data-rol="admin" role="tab">${ico("shield")}<span>Administrador</span></button>
+                <button type="button" data-rol="usuario" role="tab">${ico("user")}<span>Asociado</span></button>
+                <i class="seg-luz"></i>
+              </div>
+              <form id="f-login" class="form" autocomplete="on">
+                <label class="campo"><span>Usuario</span><input name="u" required autocomplete="username" autocapitalize="none" placeholder="Tu usuario"></label>
+                <label class="campo campo-clave"><span>Clave</span><input name="c" type="password" required autocomplete="current-password" placeholder="Tu clave"><button type="button" class="ver-clave" aria-label="Mostrar clave">${ico("eye")}</button></label>
+                <button class="btn btn-rojo btn-bloque" type="submit">${ico("arrowR")}<span>Entrar al panel</span></button>
+              </form>
+              ${demo ? `<div class="nota-demo">${ico("sparkle")}<div><b>Datos ficticios.</b> Administrador: <code>admin</code> · Asociado: <code>carlos</code> · Clave de ambos: <code>demo</code></div></div>
+                <button class="btn btn-suave btn-bloque" data-salir-demo>${ico("x")}<span>Salir de la demostración</span></button>`
+                : `<p class="mini centro">¿Olvidaste tu clave? Pídele al administrador que la restablezca.</p>`}
+            `}
+          </div>
+          <p class="ingreso-pie">${ico("phone")} Modo local: los datos se guardan en este dispositivo.</p>
+        </div>
+      </div>`;
+
+    app.onclick = e => {
+      const r = e.target.closest("[data-rol]");
+      if (r) { rol = r.dataset.rol; app.querySelectorAll("[data-rol]").forEach(b => b.classList.toggle("on", b === r)); app.querySelector(".seg-rol").classList.toggle("der", rol === "usuario"); }
+      if (e.target.closest(".ver-clave")) { const i = app.querySelector("[name=c]"); const v = i.type === "password"; i.type = v ? "text" : "password"; e.target.closest(".ver-clave").innerHTML = ico(v ? "eyeOff" : "eye"); }
+      if (e.target.closest("[data-demo]")) { Store.entrarDemo(); P.login(); LO.toast("Demostración cargada con datos ficticios"); }
+      if (e.target.closest("[data-salir-demo]")) { Auth.salir(); Store.salirDemo(); P.login(); }
+    };
+    const fs = U.$("#f-setup");
+    if (fs) fs.onsubmit = async e => {
+      e.preventDefault();
+      const f = new FormData(fs);
+      if (f.get("c") !== f.get("c2")) return LO.toast("Las claves no coinciden", "error");
+      try {
+        const u = await Auth.crear({ usuario: f.get("u"), clave: f.get("c"), rol: "admin" });
+        Store.registrar("Configuró el panel y creó el administrador");
+        Store.guardar(true);
+        await Auth.ingresar(u.usuario, f.get("c"));
+        LO.toast("¡Listo! Panel configurado");
+        LO.ir("#/panel/inicio");
+      } catch (err) { LO.toast(err.message, "error"); }
+    };
+    const fl = U.$("#f-login");
+    if (fl) fl.onsubmit = async e => {
+      e.preventDefault();
+      const f = new FormData(fl);
+      const btn = fl.querySelector("button[type=submit]"); btn.disabled = true;
+      const u = await Auth.ingresar(f.get("u"), f.get("c"));
+      btn.disabled = false;
+      if (!u) { fl.classList.remove("temblor"); void fl.offsetWidth; fl.classList.add("temblor"); return LO.toast("Usuario o clave incorrectos", "error"); }
+      if (rol === "admin" && u.rol !== "admin") { Auth.salir(); return LO.toast("Esta cuenta es de asociado: elige \"Asociado\"", "error"); }
+      LO.ir("#/panel/inicio");
+    };
+  };
+
+  function cambioObligatorio(u) {
+    const app = U.$("#app");
+    app.innerHTML = `<div class="ingreso solo"><div class="ingreso-panel"><div class="ingreso-caja">
+      <img src="assets/escudo-claro.png" alt="" class="ingreso-mini">
+      <p class="ceja">Bienvenido, ${esc(nombreUsuario(u))}</p><h1>Crea tu clave personal</h1>
+      <p class="sub">Entraste con una clave temporal. Elige una nueva que solo tú conozcas.</p>
+      <form id="f-cambio" class="form">
+        <label class="campo"><span>Nueva clave</span><input name="c" type="password" required minlength="6" placeholder="Mínimo 6 caracteres"></label>
+        <label class="campo"><span>Repite la clave</span><input name="c2" type="password" required minlength="6"></label>
+        <button class="btn btn-rojo btn-bloque">${ico("key")}<span>Guardar y entrar</span></button>
+      </form></div></div></div>`;
+    U.$("#f-cambio").onsubmit = async e => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      if (f.get("c") !== f.get("c2")) return LO.toast("Las claves no coinciden", "error");
+      await Auth.cambiarClave(u, f.get("c"));
+      LO.toast("Clave actualizada"); shell = null; LO.enrutar();
+    };
+  }
+
+  /* ---------------- estructura ---------------- */
+  let shell = null, seccionActual = null, paramActual = null;
+  const NAV = [
+    { id: "inicio", t: "Inicio", ico: "home" },
+    { id: "asistencia", t: "Asistencia", ico: "clipboard" },
+    { id: "rifas", t: "Rifas", ico: "ticket" },
+    { id: "reglamento", t: "Reglamento", ico: "book" },
+    { id: "asociados", t: "Asociados", ico: "users", admin: true },
+    { id: "ajustes", t: "Ajustes", ico: "sliders", admin: true }
+  ];
+  const SECCION_NAV = { lista: "asistencia", talonario: "rifas", sorteo: "rifas", acta: "rifas" };
+
+  function pintarShell(u) {
+    const admin = u.rol === "admin";
+    const items = NAV.filter(n => !n.admin || admin);
+    U.$("#app").innerHTML = `
+      <div class="panel">
+        <aside class="lateral">
+          <a class="marca" href="#/"><img src="assets/escudo-claro.png" alt=""><span>La Oficina<small>Fútbol Club · Panel</small></span></a>
+          <nav class="nav">${items.map(n => `<a href="#/panel/${n.id}" data-nav="${n.id}">${ico(n.ico)}<span>${n.t}</span></a>`).join("")}</nav>
+          <div class="lateral-pie">
+            <div class="modo-chip" title="Los datos viven en este dispositivo">${ico(Store.modo === "demo" ? "sparkle" : "phone")}<span>${Store.modo === "demo" ? "Demostración" : "Modo local"}</span></div>
+            <div class="usuario-chip"><span class="avatar sm">${U.iniciales(nombreUsuario(u))}</span><div><b>${esc(nombreUsuario(u))}</b><small>${admin ? "Administrador" : "Asociado"}</small></div>
+              <button class="btn-icono" data-salir title="Cerrar sesión" aria-label="Cerrar sesión">${ico("logout")}</button></div>
+          </div>
+        </aside>
+        <div class="contenido">
+          <header class="barra-sup">
+            <a class="marca" href="#/"><img src="assets/escudo-claro.png" alt=""><span>La Oficina<small>Panel</small></span></a>
+            <button class="avatar sm boton-avatar" data-salir title="Cerrar sesión">${U.iniciales(nombreUsuario(u))}</button>
+          </header>
+          ${Store.modo === "demo" ? `<div class="banda-demo">${ico("sparkle")}<span><b>Demostración con datos ficticios.</b> Nada de esto se guarda en tus datos reales.</span><button class="btn btn-sm btn-blanco" data-salir-demo>Salir de la demo</button></div>` : ""}
+          <main id="vista" class="vista" tabindex="-1"></main>
+        </div>
+        <nav class="tabbar">${items.filter(n => n.id !== "ajustes").map(n => `<a href="#/panel/${n.id}" data-nav="${n.id}">${ico(n.ico)}<span>${n.t}</span></a>`).join("")}${admin ? `<a href="#/panel/ajustes" data-nav="ajustes">${ico("sliders")}<span>Ajustes</span></a>` : ""}</nav>
+      </div>`;
+    U.$("#app").onclick = async e => {
+      if (e.target.closest("[data-salir]")) {
+        if (await LO.confirmar("Cerrar sesión", "¿Quieres salir del panel?", "Salir")) { Auth.salir(); shell = null; LO.ir("#/ingresar"); }
+      }
+      if (e.target.closest("[data-salir-demo]")) { Auth.salir(); Store.salirDemo(); shell = null; LO.ir("#/ingresar"); }
+    };
+    shell = u.id + Store.modo;
+  }
+
+  P.mostrar = (seccion, param) => {
+    const u = Auth.usuario();
+    if (!u) return P.login();
+    if (u.debeCambiar) return cambioObligatorio(u);
+    if (!LO.vistas[seccion]) seccion = "inicio";
+    if (["asociados", "ajustes"].includes(seccion) && u.rol !== "admin") seccion = "inicio";
+    if (shell !== u.id + Store.modo || !U.$("#vista")) pintarShell(u);
+    const navId = SECCION_NAV[seccion] || seccion;
+    U.$$("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === navId));
+    const vista = U.$("#vista");
+    const cambio = seccion !== seccionActual || param !== paramActual;
+    seccionActual = seccion; paramActual = param;
+    vista.onclick = vista.onchange = vista.oninput = null;
+    LO.vistas[seccion](vista, param);
+    vista.classList.remove("entra"); void vista.offsetWidth; vista.classList.add("entra");
+    if (cambio) window.scrollTo({ top: 0 });
+    document.title = `${(NAV.find(n => n.id === navId) || { t: "Panel" }).t} · La Oficina FC`;
+  };
+  Store.on(() => { if (Auth.usuario() && seccionActual && !U.$("#app").hidden) P.mostrar(seccionActual, paramActual); });
+
+  /* ---------------- inicio ---------------- */
+  LO.vistas.inicio = cont => {
+    const u = Auth.usuario();
+    const admin = u.rol === "admin";
+    const ym = U.mesActual();
+    const js = LO.Asis.delMes(ym);
+    const prox = LO.Asis.proximaJornada();
+    const jProx = Store.data.jornadas.find(j => j.fecha === prox);
+    const esHoy = prox === U.hoy();
+    const rifa = LO.Rifa.activa();
+    const sr = rifa && LO.Rifa.resumen(rifa);
+    const cab = `<div class="vista-cab"><div><p class="ceja">${U.cap(U.fechaLarga(U.hoy()))}</p><h1>${saludo()}, ${esc(nombreUsuario(u))}</h1></div></div>`;
+    const tarjetaJornada = `<section class="tarjeta jornada-card ${esHoy ? "hoy" : ""}">
+      <div class="jc-fecha"><span>${U.DIAS[U.parse(prox).getDay()].slice(0, 3)}</span><b>${U.parse(prox).getDate()}</b><small>${U.MESES[U.parse(prox).getMonth()].slice(0, 3)}</small></div>
+      <div class="jc-info"><p class="ceja">${esHoy ? "¡Hoy hay partido!" : "Próxima jornada"}</p><h3>${jProx ? LO.TIPOS[jProx.tipo].t : "Recreativo · 6 vs 6"}</h3>
+        <p class="mini">${jProx ? `${LO.Asis.presentesDe(jProx).length} presentes registrados` : "Confirma con \"APTO\" en el grupo: es un compromiso formal (norma 15)."}</p></div>
+      ${admin ? `<button class="btn ${esHoy ? "btn-rojo" : "btn-suave"}" data-lista="${prox}">${ico("clipboard")}<span>Pasar lista</span></button>` : ""}
+    </section>`;
+
+    if (admin) {
+      const asoc = Store.activos();
+      const proms = asoc.map(a => LO.Asis.resumen(a, js)).filter(r => r.pct != null);
+      const prom = proms.length ? Math.round(proms.reduce((s, r) => s + r.pct, 0) / proms.length) : null;
+      const alertas = LO.Asis.alertas(ym);
+      const cumples = asoc.map(a => ({ a, c: LO.Asis.cumpleInfo(a) })).filter(x => x.c && x.c.dias <= 45).sort((x, y) => x.c.dias - y.c.dias);
+      cont.innerHTML = `${cab}
+        <div class="rejilla-inicio">
+          ${tarjetaJornada}
+          <div class="kpis kpis-3">
+            <div class="kpi"><span>Asistencia de ${U.MESES[+ym.slice(5) - 1]}</span><b>${prom ?? "—"}${prom != null ? "%" : ""}</b><small>${js.length} jornadas · ${asoc.length} activos</small></div>
+            <div class="kpi"><span>Rifa en curso</span><b>${sr ? `${sr.vendidos}<small> / ${sr.total}</small>` : "—"}</b><small>${rifa ? esc(rifa.titulo) : "Sin rifa abierta"}</small></div>
+            <div class="kpi kpi-ok"><span>En caja (rifas)</span><b>${U.solesCorto(LO.Rifa.totalCampus())}</b><small>${sr ? `${U.solesCorto(sr.porRendir)} por rendir` : "custodia del tesorero"}</small></div>
+          </div>
+        </div>
+        <div class="rejilla-2">
+          <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("users")} Presentes por jornada</h2><a class="enlace" href="#/panel/asistencia">Ver todo ${ico("arrowR")}</a></header>${P.barras(LO.Asis.jornadas().filter(j => j.fecha <= U.hoy()))}</section>
+          <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("alert")} Alertas del reglamento</h2></header>${LO.Asis.htmlAlertas(alertas, 5)}</section>
+        </div>
+        <div class="rejilla-2">
+          <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("trophy")} Mejores vendedores</h2><a class="enlace" href="#/panel/rifas">Rifas ${ico("arrowR")}</a></header>${rifa ? LO.Rifa.htmlPodio(rifa) : `<div class="vacio-mini">${ico("ticket")}<span>Crea la rifa del mes desde Rifas.</span></div>`}</section>
+          <section class="tarjeta">${LO.Rifa.htmlCampus()}
+            <h3 class="sub-tarjeta">${ico("cake")} Cumpleaños cercanos</h3>
+            ${cumples.length ? `<ul class="cumples">${cumples.slice(0, 5).map(x => `<li><span class="avatar xs">${U.iniciales(x.a.nombre)}</span><span>${esc(U.nombreCorto(x.a.nombre))}<small>${U.fechaCorta(x.c.fecha)} · ${x.c.dias === 0 ? "¡hoy!" : `en ${x.c.dias} días`}</small></span><b class="${x.c.ok ? "txt-ok" : "txt-warn"}">${Math.min(3, x.c.partidos)}/3</b></li>`).join("")}</ul>` : `<p class="mini">Registra las fechas de cumpleaños en Asociados para ver aquí quién cumple el requisito del homenaje.</p>`}
+          </section>
+        </div>`;
+    } else {
+      const yo = Store.asociado(u.asociadoId);
+      const r = yo ? LO.Asis.resumen(yo, js) : null;
+      const fila = yo && rifa && rifa.talonarios[yo.id] ? LO.Rifa.porAsociado(rifa).find(f => f.id === yo.id) : null;
+      const c = yo && LO.Asis.cumpleInfo(yo);
+      cont.innerHTML = `${cab}
+        <div class="rejilla-inicio">${tarjetaJornada}
+          <section class="tarjeta centro-tarjeta">${P.anillo(r && r.pct != null ? r.pct : 0, r && r.pct != null ? r.pct + "%" : "—", "mi asistencia del mes")}
+            <p class="mini">${r ? `${r.asistio} asistencias · ${r.ausencias} ausencias · racha de ${LO.Asis.racha(yo)}` : "Tu usuario aún no está vinculado a un asociado."}</p>
+            <a class="btn btn-suave btn-sm" href="#/panel/asistencia">Ver mi detalle</a></section>
+        </div>
+        <div class="rejilla-2">
+          <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("ticket")} ${rifa ? esc(rifa.titulo) : "Rifas"}</h2></header>
+            ${fila ? `<div class="mi-rifa"><div class="avance grande"><span class="barra apilada"><i class="b-ok" style="width:${100 * fila.R / fila.asignados}%"></i><i class="b-info" style="width:${100 * fila.C / fila.asignados}%"></i><i class="b-warn" style="width:${100 * fila.V / fila.asignados}%"></i></span><b>${fila.vendidos}/${fila.asignados}</b></div>
+              <p class="mini">${fila.porRendir ? `Tienes <b>${U.soles(fila.porRendir)}</b> por rendir al tesorero.` : "Estás al día con el tesorero."} Sorteo: ${U.fechaLarga(rifa.fechaSorteo)}.</p>
+              <a class="btn btn-rojo" href="#/panel/rifas">${ico("ticket")}<span>Abrir mi talonario</span></a></div>` : `<p class="mini">Cuando la Junta te entregue un talonario, aquí verás tu avance.</p>`}
+          </section>
+          <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("alert")} Mis avisos</h2></header>
+            ${yo ? LO.Asis.htmlAlertas(LO.Asis.alertas(ym, yo.id)) : ""}
+            ${c && c.dias > 30 && c.dias <= 60 ? `<p class="mini">${ico("cake")} Tu cumpleaños es el ${U.fechaCorta(c.fecha)}. Recuerda: 3 partidos previos para el homenaje.</p>` : ""}
+          </section>
+        </div>
+        <section class="tarjeta">${LO.Rifa.htmlCampus()}</section>`;
+    }
+    cont.onclick = e => {
+      const b = e.target.closest("[data-lista]");
+      if (!b) return;
+      const j = Store.data.jornadas.find(x => x.fecha === b.dataset.lista);
+      if (j) return LO.ir("#/panel/lista/" + j.id);
+      const nj = { id: U.uid(), fecha: b.dataset.lista, tipo: "recreativo", foto: false, nota: "", registros: {} };
+      Store.data.jornadas.push(nj); Store.registrar(`Creó la jornada recreativa del ${U.fechaNum(nj.fecha)}`); Store.guardar(true);
+      LO.ir("#/panel/lista/" + nj.id);
+    };
+  };
+
+  /* ---------------- asociados ---------------- */
+  let filtroAsoc = "", verAsoc = "activos";
+  async function editarAsociado(a) {
+    const nuevo = !a;
+    a = a || { nombre: "", apodo: "", dorsal: "", celular: "", cumple: "", cargo: "", activo: true, alta: U.hoy() };
+    const res = await LO.modal({
+      titulo: nuevo ? "Nuevo asociado" : "Editar asociado",
+      ancho: "modal-ancho",
+      html: `<form class="form-grid" onsubmit="return false">
+        <label class="campo col-2"><span>Nombre completo</span><input name="nombre" required value="${esc(a.nombre)}" placeholder="Nombres y apellidos"></label>
+        <label class="campo"><span>Apodo (opcional)</span><input name="apodo" value="${esc(a.apodo)}"></label>
+        <label class="campo"><span>Dorsal</span><input name="dorsal" inputmode="numeric" maxlength="3" value="${esc(a.dorsal)}" placeholder="Ej.: 10"></label>
+        <label class="campo"><span>Celular</span><input name="celular" inputmode="tel" value="${esc(a.celular)}" placeholder="9xx xxx xxx"></label>
+        <label class="campo"><span>Cumpleaños</span><input name="cumple" type="date" value="${esc(a.cumple)}"></label>
+        <label class="campo"><span>Cargo en la Junta</span><input name="cargo" value="${esc(a.cargo)}" placeholder="Opcional"></label>
+        <label class="campo"><span>Asociado desde</span><input name="alta" type="date" value="${esc(a.alta || U.hoy())}"></label>
+        <label class="check col-2"><input type="checkbox" name="activo" ${a.activo ? "checked" : ""}><span>Asociado activo (cuenta para asistencia y recibe talonario)</span></label>
+      </form>`,
+      acciones: [{ t: "Cancelar", v: null, clase: "btn-suave" }, {
+        t: nuevo ? "Agregar" : "Guardar",
+        antes: m => {
+          const nombre = m.querySelector("[name=nombre]").value.trim();
+          if (nombre.length < 3) { LO.toast("Escribe el nombre completo", "error"); return false; }
+          const dorsal = m.querySelector("[name=dorsal]").value.trim();
+          const otro = dorsal && Store.data.asociados.find(x => x.dorsal === dorsal && x.id !== a.id && x.activo);
+          if (otro) { LO.toast(`El dorsal ${dorsal} ya es de ${U.nombreCorto(otro.nombre)} (regla 12: se respeta el dorsal asignado)`, "error"); return false; }
+        },
+        v: m => { const g = n => m.querySelector(`[name=${n}]`); return { nombre: g("nombre").value.trim(), apodo: g("apodo").value.trim(), dorsal: g("dorsal").value.trim(), celular: g("celular").value.trim(), cumple: g("cumple").value, cargo: g("cargo").value.trim(), alta: g("alta").value || U.hoy(), activo: g("activo").checked }; }
+      }]
+    });
+    if (!res) return;
+    if (nuevo) { Store.data.asociados.push({ id: U.uid(), ...res }); Store.registrar(`Agregó a ${res.nombre}`); LO.toast(`${U.primerNombre(res.nombre)} agregado`); }
+    else { Object.assign(a, res); Store.registrar(`Editó a ${res.nombre}`); LO.toast("Cambios guardados"); }
+    Store.guardar();
+  }
+
+  async function mensajeAcceso(a, usuario, clave) {
+    const url = location.origin + location.pathname + "#/ingresar";
+    const txt = `Hola ${U.primerNombre(a.nombre)}, ya tienes acceso al panel de *La Oficina FC* para ver tu asistencia y tus rifas:\n${url}\nUsuario: ${usuario}\nClave temporal: ${clave}\nAl entrar te pedirá crear tu clave personal.`;
+    await LO.modal({
+      titulo: "Acceso listo",
+      html: `<p class="texto-modal">Copia este mensaje y envíaselo por WhatsApp a ${esc(U.primerNombre(a.nombre))}. La clave temporal no se vuelve a mostrar.</p>
+        <pre class="mensaje">${esc(txt)}</pre>
+        ${Store.modo === "real" ? `<p class="mini">${ico("phone")} Mientras el panel esté en modo local, este acceso funciona en este dispositivo. Al activar la nube, servirá desde cualquier celular.</p>` : ""}`,
+      acciones: [{ t: "Cerrar", v: null, clase: "btn-suave" }, { t: "Copiar mensaje", v: null, antes: async () => { if (await U.copiar(txt)) LO.toast("Mensaje copiado"); } }]
+    });
+  }
+
+  async function gestionarAcceso(a) {
+    const u = Store.data.usuarios.find(x => x.asociadoId === a.id);
+    if (!u) {
+      const sug = U.normal(U.primerNombre(a.nombre) + (a.nombre.split(/\s+/)[1] || "").slice(0, 1)).replace(/[^a-z0-9]/g, "");
+      const res = await LO.modal({
+        titulo: `Dar acceso a ${esc(U.primerNombre(a.nombre))}`,
+        html: `<label class="campo"><span>Usuario</span><input name="u" value="${esc(sug)}" autocapitalize="none"></label>
+          <div class="opciones-tipo"><label class="opcion"><input type="radio" name="rol" value="usuario" checked><span><b>Asociado</b><small>Ve su asistencia, registra sus ventas de rifa y consulta el reglamento.</small></span></label>
+          <label class="opcion"><input type="radio" name="rol" value="admin"><span><b>Administrador</b><small>Pasa lista, gestiona rifas, sorteos y asociados (presidente, tesorero, capitán…).</small></span></label></div>`,
+        acciones: [{ t: "Cancelar", v: null, clase: "btn-suave" }, { t: "Crear acceso", v: m => ({ u: m.querySelector("[name=u]").value.trim(), rol: m.querySelector("input[name=rol]:checked").value }) }]
+      });
+      if (!res || !res.u) return;
+      const clave = Auth.claveTemporal();
+      try {
+        const nu = await Auth.crear({ usuario: res.u, clave, rol: res.rol, asociadoId: a.id, debeCambiar: true });
+        Store.registrar(`Dio acceso (${res.rol === "admin" ? "administrador" : "asociado"}) a ${a.nombre}`); Store.guardar();
+        mensajeAcceso(a, nu.usuario, clave);
+      } catch (err) { LO.toast(err.message, "error"); }
+      return;
+    }
+    const accion = await LO.modal({
+      titulo: `Acceso de ${esc(U.primerNombre(a.nombre))}`,
+      html: `<p class="texto-modal">Usuario <code>${esc(u.usuario)}</code> · ${u.rol === "admin" ? "Administrador" : "Asociado"}${u.debeCambiar ? " · aún no cambia su clave temporal" : ""}</p>`,
+      acciones: [{ t: "Quitar acceso", v: "quitar", clase: "btn-suave" }, { t: u.rol === "admin" ? "Hacer asociado" : "Hacer administrador", v: "rol", clase: "btn-suave" }, { t: "Restablecer clave", v: "clave" }]
+    });
+    if (accion === "clave") { const clave = Auth.claveTemporal(); await Auth.cambiarClave(u, clave); u.debeCambiar = true; Store.registrar(`Restableció la clave de ${a.nombre}`); Store.guardar(); mensajeAcceso(a, u.usuario, clave); }
+    if (accion === "rol") {
+      if (u.rol === "admin" && Store.data.usuarios.filter(x => x.rol === "admin").length === 1) return LO.toast("Debe quedar al menos un administrador", "error");
+      u.rol = u.rol === "admin" ? "usuario" : "admin"; Store.registrar(`Cambió el rol de ${a.nombre} a ${u.rol}`); Store.guardar(); LO.toast("Rol actualizado");
+    }
+    if (accion === "quitar" && await LO.confirmar("Quitar acceso", `${esc(a.nombre)} ya no podrá entrar al panel. Sus registros se conservan.`, "Quitar acceso")) {
+      if (u.id === Auth.usuario().id) return LO.toast("No puedes quitarte tu propio acceso", "error");
+      Store.data.usuarios = Store.data.usuarios.filter(x => x.id !== u.id); Store.registrar(`Quitó el acceso a ${a.nombre}`); Store.guardar();
+    }
+  }
+
+  LO.vistas.asociados = cont => {
+    const ym = U.mesActual(), js = LO.Asis.delMes(ym);
+    const todos = Store.data.asociados.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    const lista = todos.filter(a => (verAsoc === "todos" || (verAsoc === "activos" ? a.activo : !a.activo)) && U.normal(a.nombre + " " + a.apodo + " " + a.dorsal).includes(U.normal(filtroAsoc)));
+    const tarjeta = a => {
+      const r = LO.Asis.resumen(a, js);
+      const u = Store.data.usuarios.find(x => x.asociadoId === a.id);
+      const c = LO.Asis.cumpleInfo(a);
+      return `<article class="asoc ${a.activo ? "" : "inactivo"}">
+        <div class="asoc-top"><span class="avatar">${U.iniciales(a.nombre)}</span>${a.dorsal ? `<span class="dorsal">${esc(a.dorsal)}</span>` : ""}</div>
+        <h3>${esc(a.nombre)}</h3>
+        <p class="asoc-cargo">${esc(a.cargo || (a.apodo ? `"${a.apodo}"` : "Asociado"))}${a.activo ? "" : " · inactivo"}</p>
+        <dl class="asoc-datos"><div><dt>Asistencia ${U.MESES[+ym.slice(5) - 1].slice(0, 3)}</dt><dd>${r.pct ?? "—"}${r.pct != null ? "%" : ""}</dd></div><div><dt>Cumpleaños</dt><dd>${c ? U.fechaCorta(c.fecha).split(" ").slice(1).join(" ") : "—"}</dd></div></dl>
+        <div class="asoc-acc">
+          <button class="btn btn-suave btn-sm" data-editar="${a.id}">${ico("edit")}<span>Editar</span></button>
+          <button class="btn btn-sm ${u ? "btn-suave" : "btn-rojo-suave"}" data-acceso="${a.id}">${ico("key")}<span>${u ? (u.rol === "admin" ? "Admin" : "Con acceso") : "Dar acceso"}</span></button>
+          ${a.celular ? `<a class="btn-icono" href="https://wa.me/51${esc(a.celular.replace(/\D/g, "").slice(-9))}" target="_blank" rel="noopener" title="Escribir por WhatsApp">${ico("msg")}</a>` : ""}
+        </div></article>`;
+    };
+    cont.innerHTML = `
+      <div class="vista-cab"><div><p class="ceja">Plantel</p><h1>Asociados</h1></div>
+        <div class="acciones-cab"><button class="btn btn-rojo" data-nuevo>${ico("plus")}<span>Nuevo asociado</span></button></div></div>
+      <div class="filtros">
+        <div class="buscador">${ico("search")}<input type="search" placeholder="Buscar por nombre, apodo o dorsal" value="${esc(filtroAsoc)}" data-filtro></div>
+        <div class="seg">${[["activos", "Activos"], ["inactivos", "Inactivos"], ["todos", "Todos"]].map(([k, t]) => `<button class="${verAsoc === k ? "on" : ""}" data-ver="${k}">${t} <small>${k === "todos" ? todos.length : todos.filter(a => k === "activos" ? a.activo : !a.activo).length}</small></button>`).join("")}</div>
+      </div>
+      ${lista.length ? `<div class="asociados">${lista.map(tarjeta).join("")}</div>` : `<div class="vacio">${ico("users")}<p>No hay asociados que coincidan.</p></div>`}
+      <p class="mini">La Junta Directiva 2025-2026 ya viene cargada. Agrega al resto del plantel con "Nuevo asociado" y dales acceso para que vean su asistencia y sus rifas.</p>`;
+    cont.onclick = e => {
+      const b = e.target.closest("[data-nuevo],[data-editar],[data-acceso],[data-ver]");
+      if (!b) return;
+      if (b.dataset.nuevo !== undefined) return editarAsociado();
+      if (b.dataset.editar) return editarAsociado(Store.asociado(b.dataset.editar));
+      if (b.dataset.acceso) return gestionarAcceso(Store.asociado(b.dataset.acceso));
+      if (b.dataset.ver) { verAsoc = b.dataset.ver; LO.vistas.asociados(cont); }
+    };
+    cont.oninput = e => { if (e.target.matches("[data-filtro]")) { filtroAsoc = e.target.value; const pos = e.target.selectionStart; LO.vistas.asociados(cont); const i = cont.querySelector("[data-filtro]"); i.focus(); i.setSelectionRange(pos, pos); } };
+  };
+
+  /* ---------------- reglamento ---------------- */
+  let tabReg = "deportivas", buscaReg = "";
+  LO.vistas.reglamento = cont => {
+    const q = U.normal(buscaReg.trim());
+    const marca = t => { if (!q) return esc(t); const n = U.normal(t); let out = "", i = 0, k; while ((k = n.indexOf(q, i)) !== -1) { out += esc(t.slice(i, k)) + "<mark>" + esc(t.slice(k, k + q.length)) + "</mark>"; i = k + q.length; } return out + esc(t.slice(i)); };
+    const coincide = t => !q || U.normal(t).includes(q);
+    const secciones = LO.REGLAMENTO.map(s => {
+      let html = "", n = 0;
+      if (s.reglas) { const items = s.reglas.map((r, i) => [r, i + 1]).filter(([r]) => coincide(r)); n = items.length; html = `<ol class="reglas">${items.map(([r, i]) => `<li><span class="r-num">${i}</span><p>${marca(r)}</p></li>`).join("")}</ol>`; }
+      if (s.niveles) { const nv = s.niveles.map(l => ({ ...l, items: l.items.filter(coincide) })).filter(l => l.items.length || coincide(l.n + l.s)); n = nv.reduce((a, l) => a + l.items.length, 0); html = `<div class="niveles">${nv.map(l => `<div class="nivel nv-${l.c}"><h3>${marca(l.n)}</h3><p class="mini">${esc(l.d)}</p><ul>${l.items.map(i => `<li>${marca(i)}</li>`).join("")}</ul><p class="sancion"><b>Sanción:</b> ${marca(l.s)}</p></div>`).join("")}</div>`; }
+      if (s.bloques) { const bl = s.bloques.map(b => ({ ...b, items: b.items.map((t, i) => [t, i + 1]).filter(([t]) => coincide(t)) })).filter(b => b.items.length); n = bl.reduce((a, b) => a + b.items.length, 0); html = bl.map(b => `<h3 class="bloque-tit">${esc(b.n)}</h3><ol class="reglas">${b.items.map(([t, i]) => `<li><span class="r-num">${i}</span><p>${marca(t)}</p></li>`).join("")}</ol>`).join(""); }
+      return { s, html, n };
+    });
+    const activa = q ? null : secciones.find(x => x.s.id === tabReg);
+    cont.innerHTML = `
+      <div class="vista-cab"><div><p class="ceja">Normas internas</p><h1>Reglamento</h1></div></div>
+      <div class="filtros">
+        <div class="buscador grande">${ico("search")}<input type="search" placeholder="Buscar en el reglamento: penal, APTO, dorsal, cumpleaños…" value="${esc(buscaReg)}" data-busca></div>
+        ${q ? "" : `<div class="seg">${secciones.map(x => `<button class="${x.s.id === tabReg ? "on" : ""}" data-tab="${x.s.id}">${esc(x.s.t)}</button>`).join("")}</div>`}
+      </div>
+      ${q ? secciones.filter(x => x.n).map(x => `<section class="tarjeta"><header class="tarjeta-cab"><h2>${esc(x.s.t)}</h2><span class="mini">${x.n} coincidencia${x.n > 1 ? "s" : ""}</span></header>${x.html}</section>`).join("") || `<div class="vacio">${ico("search")}<p>No encontré "${esc(buscaReg)}" en el reglamento.</p></div>`
+        : `<section class="tarjeta"><header class="tarjeta-cab"><h2>${esc(activa.s.t)}</h2><span class="mini">${esc(activa.s.sub)}</span></header>${activa.html}</section>`}
+      <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("external")} Documentos originales</h2></header>
+        <div class="enlaces-docs">${LO.ENLACES.map(l => `<a href="${l.url}" target="_blank" rel="noopener">${ico(l.icono === "ruta" ? "map" : l.icono === "junta" ? "users" : l.icono === "normas" ? "flag" : "msg")}<span><b>${esc(l.t)}</b><small>${esc(l.d)}</small></span>${ico("external")}</a>`).join("")}</div></section>`;
+    cont.onclick = e => { const b = e.target.closest("[data-tab]"); if (b) { tabReg = b.dataset.tab; LO.vistas.reglamento(cont); } };
+    cont.oninput = e => { if (e.target.matches("[data-busca]")) { buscaReg = e.target.value; const pos = e.target.selectionStart; LO.vistas.reglamento(cont); const i = cont.querySelector("[data-busca]"); i.focus(); i.setSelectionRange(pos, pos); } };
+  };
+
+  /* ---------------- ajustes ---------------- */
+  LO.vistas.ajustes = cont => {
+    const c = Store.data.club, u = Auth.usuario();
+    const bytes = new Blob([JSON.stringify(Store.data)]).size;
+    cont.innerHTML = `
+      <div class="vista-cab"><div><p class="ceja">Administración</p><h1>Ajustes</h1></div></div>
+      <div class="rejilla-2">
+        <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("flag")} Club y rifas</h2></header>
+          <form class="form-grid" id="f-club">
+            <label class="campo col-2"><span>Meta del Campus La Oficina (S/)</span><input type="number" name="meta" min="0" step="100" value="${c.metaCampus}"></label>
+            <label class="campo"><span>Precio por número por defecto (S/)</span><input type="number" name="precio" min="0.5" step="0.5" value="${c.precioRifa}"></label>
+            <label class="campo"><span>Números por asociado por defecto</span><input type="number" name="cuota" min="1" step="1" value="${c.cuotaRifa}"></label>
+            <button class="btn btn-rojo col-2">${ico("check")}<span>Guardar</span></button>
+          </form></section>
+        <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("user")} Mi cuenta</h2></header>
+          <form class="form" id="f-cuenta">
+            <label class="campo"><span>Mi usuario corresponde al asociado</span><select name="asoc"><option value="">— Ninguno —</option>${Store.activos().map(a => `<option value="${a.id}" ${u.asociadoId === a.id ? "selected" : ""}>${esc(a.nombre)}</option>`).join("")}</select></label>
+            <label class="campo"><span>Nueva clave (opcional)</span><input type="password" name="c" minlength="6" placeholder="Déjalo vacío para no cambiarla" autocomplete="new-password"></label>
+            <button class="btn btn-suave">${ico("check")}<span>Guardar mi cuenta</span></button>
+          </form></section>
+      </div>
+      <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("phone")} Tus datos</h2><span class="mini">${(bytes / 1024).toFixed(1)} KB</span></header>
+        <div class="info-modo">
+          <p><b>${Store.modo === "demo" ? "Estás en la demostración" : "Modo local"}.</b> ${Store.modo === "demo" ? "Los datos son ficticios y se guardan aparte de los reales." : "La asistencia, las rifas y los asociados se guardan en este dispositivo, no en internet. El código de la web es público; tus datos no. Descarga una copia de seguridad cada semana."}</p>
+          <p class="mini">${ico("cloud")} Próximo paso: activar la sincronización en la nube para que todos los asociados entren desde su celular con los mismos datos.</p>
+        </div>
+        <div class="botonera">
+          <button class="btn btn-suave" data-exportar>${ico("download")}<span>Descargar copia de seguridad</span></button>
+          <label class="btn btn-suave">${ico("upload")}<span>Restaurar una copia</span><input type="file" accept="application/json,.json" data-importar hidden></label>
+          ${Store.modo === "demo" ? `<button class="btn btn-rojo" data-salir-demo>${ico("x")}<span>Salir de la demostración</span></button>` : ""}
+        </div></section>
+      <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("list")} Bitácora</h2><span class="mini">Últimos movimientos</span></header>
+        ${Store.data.bitacora.length ? `<ul class="bitacora">${Store.data.bitacora.slice(0, 25).map(b => { const f = new Date(b.f); return `<li><time>${U.pad(f.getDate())}/${U.pad(f.getMonth() + 1)} ${U.pad(f.getHours())}:${U.pad(f.getMinutes())}</time><b>${esc(b.u)}</b><span>${esc(b.a)}</span></li>`; }).join("")}</ul>` : `<p class="mini">Aún no hay movimientos.</p>`}
+      </section>
+      ${Store.modo === "real" ? `<section class="tarjeta peligro"><header class="tarjeta-cab"><h2>${ico("alert")} Zona de cuidado</h2></header>
+        <p class="mini">Borra todos los datos de este dispositivo (asociados, asistencia, rifas y cuentas). Descarga antes una copia de seguridad.</p>
+        <button class="btn btn-suave" data-borrar>${ico("trash")}<span>Borrar todos los datos</span></button></section>` : ""}`;
+
+    U.$("#f-club", cont).onsubmit = e => {
+      e.preventDefault(); const f = new FormData(e.target);
+      c.metaCampus = Math.max(0, +f.get("meta") || 0); c.precioRifa = Math.max(0.5, +f.get("precio") || 5); c.cuotaRifa = Math.max(1, Math.round(+f.get("cuota") || 20));
+      Store.registrar("Actualizó los ajustes del club"); Store.guardar(); LO.toast("Ajustes guardados");
+    };
+    U.$("#f-cuenta", cont).onsubmit = async e => {
+      e.preventDefault(); const f = new FormData(e.target);
+      if (f.get("asoc") && Store.data.usuarios.some(x => x.asociadoId === f.get("asoc") && x.id !== u.id)) return LO.toast("Ese asociado ya tiene su propio usuario", "error");
+      u.asociadoId = f.get("asoc") || null;
+      if (f.get("c")) { if (u.claveDemo) return LO.toast("En la demo no se cambian claves", "error"); await Auth.cambiarClave(u, f.get("c")); LO.toast("Clave actualizada"); }
+      shell = null; Store.guardar(); LO.toast("Cuenta actualizada");
+    };
+    cont.onclick = async e => {
+      if (e.target.closest("[data-exportar]")) { U.descargar(`la-oficina-fc-copia-${U.hoy()}.json`, JSON.stringify(Store.data, null, 1)); Store.registrar("Descargó una copia de seguridad"); Store.guardar(true); LO.toast("Copia de seguridad descargada"); }
+      if (e.target.closest("[data-salir-demo]")) { Auth.salir(); Store.salirDemo(); shell = null; LO.ir("#/ingresar"); }
+      if (e.target.closest("[data-borrar]")) {
+        if (!(await LO.confirmar("Borrar todos los datos", "Se eliminarán asociados, jornadas, rifas y cuentas de este dispositivo. <b>No se puede deshacer.</b>", "Borrar todo"))) return;
+        localStorage.removeItem(Store.key()); Auth.salir(); Store.data = null; Store.cargar(); shell = null; LO.ir("#/ingresar");
+      }
+    };
+    cont.onchange = async e => {
+      if (!e.target.matches("[data-importar]")) return;
+      const file = e.target.files[0]; if (!file) return;
+      try {
+        const d = JSON.parse(await file.text());
+        if (!d || !Array.isArray(d.asociados) || !Array.isArray(d.usuarios)) throw new Error("El archivo no es una copia del panel.");
+        if (!(await LO.confirmar("Restaurar copia", `Se reemplazarán los datos actuales por la copia del ${d.actualizado ? U.fechaNum(d.actualizado.slice(0, 10)) : "archivo"} (${d.asociados.length} asociados, ${(d.jornadas || []).length} jornadas, ${(d.rifas || []).length} rifas).`, "Restaurar"))) return;
+        Store.reemplazar(d); LO.toast("Copia restaurada");
+        if (!Auth.usuario()) { shell = null; LO.ir("#/ingresar"); }
+      } catch (err) { LO.toast(err.message || "No se pudo leer el archivo", "error"); }
+    };
+  };
+})();
