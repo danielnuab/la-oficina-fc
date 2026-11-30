@@ -2,7 +2,7 @@
 
 Web oficial y panel de asociados de **La Oficina Fútbol Club** (Yurimaguas, Loreto). ¡Somos la oficina del fútbol!
 
-**Sitio:** https://danielnuab.com/la-oficina-fc/
+**Sitio:** https://laoficinafc.org.pe
 
 ## Qué incluye
 
