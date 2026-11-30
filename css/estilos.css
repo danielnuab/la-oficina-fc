@@ -959,3 +959,30 @@ mark { background: rgba(233, 185, 73, .35); color: #fff; border-radius: 3px; pad
   .eu-chip span { display: none; }
   .eu-ayuda { white-space: normal; text-align: center; width: max-content; max-width: calc(100% - 32px); }
 }
+
+/* ---------- Ajustes: usuarios y accesos ---------- */
+.opciones-tipo.dos { grid-template-columns: 1fr 1fr; margin: 0; }
+.opciones-tipo.dos .opcion > span { height: 100%; }
+.opciones-tipo.dos .opcion .ico { display: block; width: 22px; height: 22px; color: var(--rojo); margin-bottom: 6px; }
+.usuarios-tarjeta .acciones-cab { display: flex; gap: 8px; flex-wrap: wrap; }
+.usuarios-resumen { display: flex; gap: 16px; flex-wrap: wrap; margin: 4px 0 12px; font-size: .84rem; font-weight: 700; color: #d9d4ce; }
+.usuarios-resumen span { display: inline-flex; align-items: center; gap: 6px; }
+.usuarios-resumen .ico { color: var(--rojo); }
+.usuarios { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.usuarios li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .03); border: 1px solid var(--linea); }
+.usuarios .avatar .ico { width: 16px; height: 16px; }
+.us-info { flex: 1; min-width: 0; }
+.us-info b { display: block; font-size: .93rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.us-info b small { color: var(--gris); font-weight: 600; }
+.us-info > small { color: var(--gris); font-size: .8rem; }
+.chip-rol { padding: 4px 10px; border-radius: 999px; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; background: rgba(91, 156, 240, .14); color: #9cc3f7; white-space: nowrap; }
+.chip-rol.admin { background: var(--rojo-suave); color: #ff9da1; }
+.aviso-local { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 12px; background: rgba(242, 169, 59, .08); border: 1px solid rgba(242, 169, 59, .25); color: #f3d29d; font-size: .84rem; }
+.aviso-local .ico { color: var(--warn); margin-top: 2px; }
+@media (max-width: 640px) {
+  .opciones-tipo.dos { grid-template-columns: 1fr; }
+  .usuarios li { flex-wrap: wrap; }
+  .usuarios li .btn { margin-left: auto; }
+  .usuarios-tarjeta .acciones-cab { width: 100%; }
+  .usuarios-tarjeta .acciones-cab .btn { flex: 1; }
+}

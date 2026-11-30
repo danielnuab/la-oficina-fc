@@ -111,7 +111,7 @@
     const host = U.$("#estadio");
     if (!host) return;
     const fallo = msg => { host.classList.add("sin-3d"); U.$(".estadio-carga", host).innerHTML = `<p>${msg}</p>`; };
-    const cargar = () => import(new URL("js/estadio3d.js?v=2", document.baseURI).href)
+    const cargar = () => import(new URL("js/estadio3d.js?v=3", document.baseURI).href)
       .then(m => m.montar(host))
       .catch(err => { console.error(err); fallo("No se pudo cargar la maqueta 3D. Revisa tu conexión y vuelve a cargar la página."); });
     if (!("IntersectionObserver" in window)) return cargar();

@@ -115,11 +115,37 @@
   const semillaAsociado = s => ({ id: s.id, semilla: s.id, nombre: s.nombre, apodo: s.apodo || "", dorsal: s.dorsal || "", celular: "", cumple: s.cumple || "", cargo: s.cargo || "", activo: s.activo !== false, alta: LO.CLUB.fundacion });
   const semillaAsociados = () => (LO.ASOCIADOS || []).map(semillaAsociado);
 
-  LO.vacio = () => ({
-    v: VERSION, creado: new Date().toISOString(),
-    club: { metaCampus: 100000, cuotaRifa: 20, precioRifa: 5 },
-    usuarios: [{ ...ADMIN }], asociados: semillaAsociados(), jornadas: [], rifas: [], bitacora: []
-  });
+  /* La lista oficial (LO.ASOCIADOS) puede cambiar con el tiempo. Cada dispositivo guarda
+     la última versión que vio ("semillaVista") y, al cargar, aplica SOLO lo que cambió en
+     la lista oficial desde entonces: lo que el administrador editó en su equipo se respeta. */
+  const CAMPOS_SEMILLA = ["nombre", "apodo", "cumple", "dorsal", "cargo", "activo"];
+  const vistaDe = x => ({ nombre: x.nombre, apodo: x.apodo || "", cumple: x.cumple || "", dorsal: x.dorsal || "", cargo: x.cargo || "", activo: x.activo !== false });
+  // lo que publicó la primera versión (30/11/2026), para los equipos que la vieron sin guardar "semillaVista"
+  const CAMBIOS_DESDE_V1 = { s45: { activo: true }, s46: { activo: true } };
+  function sincronizarSemilla(d) {
+    const vista = d.semillaVista || Object.fromEntries((LO.ASOCIADOS || []).map(x => [x.id, { ...vistaDe(x), ...(CAMBIOS_DESDE_V1[x.id] || {}) }]));
+    let cambio = !d.semillaVista;
+    (LO.ASOCIADOS || []).forEach(x => {
+      const nueva = vistaDe(x), antes = vista[x.id];
+      const a = d.asociados.find(y => y.semilla === x.id);
+      if (!a) { if (!antes) { d.asociados.push(semillaAsociado(x)); cambio = true; } }
+      else if (antes) CAMPOS_SEMILLA.forEach(k => { if (antes[k] !== nueva[k]) { a[k] = nueva[k]; cambio = true; } });
+      if (!antes || CAMPOS_SEMILLA.some(k => antes[k] !== nueva[k])) cambio = true;
+      vista[x.id] = nueva;
+    });
+    d.semillaVista = vista;
+    return cambio;
+  }
+
+  LO.vacio = () => {
+    const d = {
+      v: VERSION, creado: new Date().toISOString(),
+      club: { metaCampus: 100000, cuotaRifa: 20, precioRifa: 5 },
+      usuarios: [{ ...ADMIN }], asociados: semillaAsociados(), jornadas: [], rifas: [], bitacora: []
+    };
+    d.semillaVista = Object.fromEntries((LO.ASOCIADOS || []).map(x => [x.id, vistaDe(x)]));
+    return d;
+  };
 
   function migrar(d) {
     const base = LO.vacio();
@@ -137,9 +163,12 @@
         if (ya) Object.assign(ya, { semilla: s.id, cumple: ya.cumple || s.cumple, dorsal: ya.dorsal || s.dorsal || "", apodo: ya.apodo || s.apodo || "", cargo: s.cargo || ya.cargo, activo: s.activo !== false });
         else if (!d.asociados.some(a => a.semilla === s.id || a.id === s.id)) d.asociados.push(semillaAsociado(s));
       });
+      d.semillaVista = Object.fromEntries(LO.ASOCIADOS.map(x => [x.id, vistaDe(x)]));
       d.v = VERSION;
+      d._cambio = true;
     }
-    if (!d.usuarios.some(u => u.id === ADMIN.id)) d.usuarios.unshift({ ...ADMIN });
+    if (sincronizarSemilla(d)) d._cambio = true;
+    if (!d.usuarios.some(u => u.id === ADMIN.id)) { d.usuarios.unshift({ ...ADMIN }); d._cambio = true; }
     return d;
   }
 
@@ -150,7 +179,7 @@
     key() { return KEY; },
     cargar() {
       const raw = localStorage.getItem(KEY);
-      if (raw) { try { const d = JSON.parse(raw); const viejo = !(d.v >= 2); this.data = migrar(d); if (viejo) this.guardar(true); } catch { this.data = null; } }
+      if (raw) { try { this.data = migrar(JSON.parse(raw)); if (this.data._cambio) { delete this.data._cambio; this.guardar(true); } } catch { this.data = null; } }
       if (!this.data) { this.data = LO.vacio(); this.guardar(true); }
       return this.data;
     },
@@ -166,7 +195,7 @@
       this.data.bitacora.unshift({ f: new Date().toISOString(), u: u ? u.usuario : "-", a: accion });
       this.data.bitacora = this.data.bitacora.slice(0, 300);
     },
-    reemplazar(nuevo) { this.data = migrar(nuevo); this.guardar(); },
+    reemplazar(nuevo) { this.data = migrar(nuevo); delete this.data._cambio; this.guardar(); },
     asociado(id) { return this.data.asociados.find(a => a.id === id); },
     activos() { return this.data.asociados.filter(a => a.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, "es")); }
   };

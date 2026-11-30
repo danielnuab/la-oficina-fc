@@ -72,7 +72,7 @@ LO.JUNTA = {
 /* ---------- Asociados (fuente: Excel "CUMPLEAÑOS - LA OFICINA FC") ----------
    Solo nombre, día y mes de cumpleaños, dorsal y cargo: el código de la
    web es público, así que aquí NO van celulares, correos ni año de nacimiento.
-   cumple = "MM-DD". activo: false = nombre en rojo en el Excel. */
+   cumple = "MM-DD". activo: false = nombre en rojo en el Excel o marcado inactivo por la Junta (30/11: Wilfredo Guevara y Teddy Gómez). */
 LO.ASOCIADOS = [
   {"id": "s01", "nombre": "Miguel Angel Yap Rojas", "cumple": "01-02", "activo": true},
   {"id": "s02", "nombre": "Alvaro Hurtado Cordero", "cumple": "01-07", "activo": true},
@@ -117,8 +117,8 @@ LO.ASOCIADOS = [
   {"id": "s41", "nombre": "Henry W. Mozombite N.", "cumple": "10-18", "activo": true},
   {"id": "s42", "nombre": "Jhon Bred", "cumple": "10-20", "dorsal": "6", "activo": true},
   {"id": "s43", "nombre": "Samir Segovia", "cumple": "10-27", "activo": true},
-  {"id": "s45", "nombre": "Wilfredo Guevara", "cumple": "11-14", "dorsal": "6", "activo": true},
-  {"id": "s46", "nombre": "Teddy H. Gomez Chavez", "cumple": "11-22", "dorsal": "29", "activo": true},
+  {"id": "s45", "nombre": "Wilfredo Guevara", "cumple": "11-14", "dorsal": "6", "activo": false},
+  {"id": "s46", "nombre": "Teddy H. Gomez Chavez", "cumple": "11-22", "dorsal": "29", "activo": false},
   {"id": "s48", "nombre": "Enrique Bustamante Atoche", "cumple": "12-04", "activo": true},
   {"id": "s49", "nombre": "Renzo David López Soria", "cumple": "12-05", "activo": false},
   {"id": "s50", "nombre": "Elwin Euler Meza Gonzales", "cumple": "12-13", "activo": true},

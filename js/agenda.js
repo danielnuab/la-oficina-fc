@@ -168,7 +168,7 @@
           <div class="cc-info"><h3>${esc(x.a.nombre)}</h3><p>${x.a.apodo ? `"${esc(x.a.apodo)}"` : esc(x.a.cargo || "Asociado")}</p><span class="cc-estado">${e.c === "hoy" ? ico("cake") : ""}${e.t}</span></div>
           ${x.a.dorsal ? `<span class="cc-dorsal" title="Dorsal">${esc(x.a.dorsal)}</span>` : ""}
         </article>`;
-      }).join("")}</div>` : `<div class="vacio cumples-vacio">${ico("cake")}<p>Sin cumpleaños de asociados activos en ${nombreMes}.</p></div>`}`;
+      }).join("")}</div>` : `<div class="vacio cumples-vacio">${ico("cake")}<p>Sin cumpleaños de asociados activos en ${nombreMes}.</p><button class="btn btn-suave btn-sm" data-mes="1">Ver los de ${U.MESES[m % 12]} ${ico("chevR")}</button></div>`}`;
     // las tarjetas recién pintadas aparecen sin esperar al scroll si la sección ya está a la vista
     requestAnimationFrame(() => U.$$(".cumple-carta.rv", cont).forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight) el.classList.add("in"); else G.observar && G.observar(el); }));
     cont.onclick = e => {

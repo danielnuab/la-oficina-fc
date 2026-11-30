@@ -282,52 +282,138 @@
     Store.guardar();
   }
 
-  async function mensajeAcceso(a, usuario, clave) {
+  /* ---------------- usuarios y accesos ---------------- */
+  const sugerirUsuario = a => U.normal(U.primerNombre(a.nombre) + (a.nombre.split(/\s+/)[1] || "").slice(0, 1)).replace(/[^a-z0-9]/g, "");
+  const nombreCuenta = u => { const a = Store.asociado(u.asociadoId); return a ? a.nombre : (Auth.esCuentaClub(u) ? "Cuenta general del club" : U.cap(u.usuario) + " · sin asociado"); };
+  const AVISO_LOCAL = `${ico("phone")}<span><b>Modo local:</b> por ahora cada cuenta funciona solo en el dispositivo donde la creas. Para que cada asociado entre desde su propio celular hay que activar la nube.</span>`;
+
+  async function mensajeAcceso(a, usuario, clave, rol) {
     const url = location.origin + location.pathname + "#/ingresar";
-    const txt = `Hola ${U.primerNombre(a.nombre)}, ya tienes acceso al panel de *La Oficina FC* para ver tu asistencia y tus rifas:\n${url}\nUsuario: ${usuario}\nClave temporal: ${clave}\nAl entrar te pedirá crear tu clave personal.`;
+    const nombre = a ? U.primerNombre(a.nombre) : "";
+    const txt = `Hola${nombre ? " " + nombre : ""}, ya tienes acceso al panel de *La Oficina FC*${rol === "admin" ? " como *administrador*" : " para ver tu asistencia y tus rifas"}:\n${url}\nEntra con el botón "${rol === "admin" ? "Administrador" : "Asociado"}".\nUsuario: ${usuario}\nClave temporal: ${clave}\nAl entrar te pedirá crear tu clave personal.`;
+    const cel = a && a.celular ? a.celular.replace(/\D/g, "").slice(-9) : "";
+    const wa = (cel ? `https://wa.me/51${cel}` : "https://wa.me/") + "?text=" + encodeURIComponent(txt);
     await LO.modal({
-      titulo: "Acceso listo",
-      html: `<p class="texto-modal">Copia este mensaje y envíaselo por WhatsApp a ${esc(U.primerNombre(a.nombre))}. La clave temporal no se vuelve a mostrar.</p>
+      titulo: "Usuario creado",
+      html: `<p class="texto-modal">Envíale estos datos${nombre ? " a " + esc(nombre) : ""}. <b>La clave temporal no se vuelve a mostrar.</b></p>
         <pre class="mensaje">${esc(txt)}</pre>
-        ${`<p class="mini">${ico("phone")} Mientras el panel esté en modo local, este acceso funciona en este dispositivo. Al activar la nube, servirá desde cualquier celular.</p>`}`,
-      acciones: [{ t: "Cerrar", v: null, clase: "btn-suave" }, { t: "Copiar mensaje", v: null, antes: async () => { if (await U.copiar(txt)) LO.toast("Mensaje copiado"); } }]
+        <p class="aviso-local">${AVISO_LOCAL}</p>`,
+      acciones: [{ t: "Copiar mensaje", v: null, clase: "btn-suave", antes: async () => { if (await U.copiar(txt)) LO.toast("Mensaje copiado"); return false; } },
+        { t: `${ico("msg")}<span>Enviar por WhatsApp</span>`, v: null, antes: () => { window.open(wa, "_blank", "noopener"); } }]
     });
+  }
+
+  async function crearUsuario(pre = {}) {
+    const conCuenta = new Set(Store.data.usuarios.map(x => x.asociadoId).filter(Boolean));
+    const libres = Store.data.asociados.filter(a => !conCuenta.has(a.id)).sort((a, b) => (b.activo - a.activo) || a.nombre.localeCompare(b.nombre, "es"));
+    const opciones = libres.map(a => `<option value="${a.id}" ${pre.asoc === a.id ? "selected" : ""}>${esc(a.nombre)}${a.activo ? "" : " (inactivo)"}</option>`).join("");
+    const res = await LO.modal({
+      titulo: "Crear usuario",
+      html: `<form class="form" onsubmit="return false">
+        <div class="campo"><span>1. Tipo de usuario</span>
+          <div class="opciones-tipo dos">
+            <label class="opcion"><input type="radio" name="rol" value="usuario" ${pre.rol !== "admin" ? "checked" : ""}><span>${ico("user")}<b>Asociado</b><small>Ve su asistencia, sus rifas y el reglamento.</small></span></label>
+            <label class="opcion"><input type="radio" name="rol" value="admin" ${pre.rol === "admin" ? "checked" : ""}><span>${ico("shield")}<b>Administrador</b><small>Pasa lista, maneja rifas, sorteos, asociados y usuarios.</small></span></label>
+          </div></div>
+        <label class="campo"><span>2. ¿Para quién es?</span><select name="asoc"><option value="" data-vacio>Elige al asociado…</option>${opciones}</select></label>
+        <label class="campo"><span>3. Usuario para entrar</span><input name="u" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="Ej.: wagneri" value="${pre.asoc && Store.asociado(pre.asoc) ? esc(sugerirUsuario(Store.asociado(pre.asoc))) : ""}"></label>
+        <p class="mini">Solo minúsculas, números, punto o guion. La clave temporal se genera sola al crear el usuario.</p>
+      </form>`,
+      alAbrir: m => {
+        let editado = false;
+        const sel = m.querySelector("[name=asoc]"), inp = m.querySelector("[name=u]"), vacio = m.querySelector("[data-vacio]");
+        const alRol = () => { vacio.textContent = m.querySelector("[name=rol]:checked").value === "admin" ? "Sin vincular (cuenta general)" : "Elige al asociado…"; };
+        m.querySelectorAll("[name=rol]").forEach(r => r.addEventListener("change", alRol)); alRol();
+        sel.addEventListener("change", () => { const a = Store.asociado(sel.value); if (a && !editado) inp.value = sugerirUsuario(a); });
+        inp.addEventListener("input", () => { editado = true; });
+      },
+      acciones: [{ t: "Cancelar", v: null, clase: "btn-suave" }, {
+        t: `${ico("key")}<span>Crear usuario</span>`,
+        antes: m => {
+          const rol = m.querySelector("[name=rol]:checked").value, asoc = m.querySelector("[name=asoc]").value;
+          const usuario = U.normal(m.querySelector("[name=u]").value).replace(/\s+/g, "");
+          if (rol === "usuario" && !asoc) { LO.toast("Elige a qué asociado le corresponde la cuenta", "error"); return false; }
+          if (!/^[a-z0-9._-]{3,24}$/.test(usuario)) { LO.toast("El usuario debe tener de 3 a 24 letras o números, sin espacios", "error"); return false; }
+          if (Store.data.usuarios.some(x => x.usuario === usuario)) { LO.toast(`El usuario "${usuario}" ya existe`, "error"); return false; }
+        },
+        v: m => ({ rol: m.querySelector("[name=rol]:checked").value, asoc: m.querySelector("[name=asoc]").value || null, u: m.querySelector("[name=u]").value })
+      }]
+    });
+    if (!res) return;
+    const clave = Auth.claveTemporal();
+    try {
+      const nu = await Auth.crear({ usuario: res.u, clave, rol: res.rol, asociadoId: res.asoc, debeCambiar: true });
+      const a = Store.asociado(res.asoc);
+      Store.registrar(`Creó el usuario ${nu.usuario} (${res.rol === "admin" ? "administrador" : "asociado"}${a ? " · " + a.nombre : ""})`); Store.guardar();
+      mensajeAcceso(a, nu.usuario, clave, res.rol);
+    } catch (err) { LO.toast(err.message, "error"); }
+  }
+
+  async function cambiarMiClave() {
+    const u = Auth.usuario();
+    const res = await LO.modal({
+      titulo: "Cambiar mi clave",
+      html: `<form class="form" onsubmit="return false">
+        <label class="campo"><span>Nueva clave</span><input name="c" type="password" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres"></label>
+        <label class="campo"><span>Repite la clave</span><input name="c2" type="password" minlength="6" autocomplete="new-password"></label>
+        ${Auth.esCuentaClub(u) ? `<p class="mini">${ico("phone")} Es la cuenta general del club: mientras el panel esté en modo local, el cambio vale solo en este dispositivo y en los demás sigue la clave original.</p>` : ""}
+      </form>`,
+      acciones: [{ t: "Cancelar", v: null, clase: "btn-suave" }, {
+        t: "Guardar clave",
+        antes: m => { const c = m.querySelector("[name=c]").value; if (c.length < 6) { LO.toast("La clave debe tener al menos 6 caracteres", "error"); return false; } if (c !== m.querySelector("[name=c2]").value) { LO.toast("Las claves no coinciden", "error"); return false; } },
+        v: m => m.querySelector("[name=c]").value
+      }]
+    });
+    if (!res) return;
+    await Auth.cambiarClave(u, res); Store.registrar("Cambió su propia clave"); Store.guardar(); LO.toast("Clave actualizada");
+  }
+
+  async function gestionarUsuario(u) {
+    const a = Store.asociado(u.asociadoId), nom = esc(a ? U.primerNombre(a.nombre) : u.usuario);
+    if (Auth.esCuentaClub(u)) return LO.modal({ titulo: "Cuenta general del club", html: `<p class="texto-modal">El usuario <code>${esc(u.usuario)}</code> es la cuenta de administración del club. No se puede quitar ni cambiar desde aquí: quien la usa puede cambiar su clave desde "Cambiar mi clave".</p>` });
+    const accion = await LO.modal({
+      titulo: `Usuario de ${nom}`,
+      html: `<p class="texto-modal">Usuario <code>${esc(u.usuario)}</code> · ${u.rol === "admin" ? "Administrador" : "Asociado"}${u.debeCambiar ? " · aún no entra a crear su clave" : ""}</p>
+        <p class="mini">Si olvidó su clave, restablécela: se genera una nueva clave temporal para enviársela.</p>`,
+      acciones: [{ t: "Quitar acceso", v: "quitar", clase: "btn-suave" }, { t: u.rol === "admin" ? "Pasar a asociado" : "Hacer administrador", v: "rol", clase: "btn-suave" }, { t: "Restablecer clave", v: "clave" }]
+    });
+    if (accion === "clave") { const clave = Auth.claveTemporal(); await Auth.cambiarClave(u, clave); u.debeCambiar = true; Store.registrar(`Restableció la clave de ${u.usuario}`); Store.guardar(); mensajeAcceso(a, u.usuario, clave, u.rol); }
+    if (accion === "rol") {
+      if (u.rol === "usuario" || Store.data.usuarios.filter(x => x.rol === "admin").length > 1) {
+        if (u.rol === "admin" && u.id === Auth.usuario().id) return LO.toast("No puedes quitarte a ti mismo el rol de administrador", "error");
+        if (u.rol === "usuario" && !(await LO.confirmar("Hacer administrador", `${nom} podrá pasar lista, manejar rifas, asociados y crear usuarios.`, "Hacer administrador"))) return;
+        u.rol = u.rol === "admin" ? "usuario" : "admin"; Store.registrar(`Cambió el rol de ${u.usuario} a ${u.rol === "admin" ? "administrador" : "asociado"}`); Store.guardar(); LO.toast("Rol actualizado");
+      } else LO.toast("Debe quedar al menos un administrador", "error");
+    }
+    if (accion === "quitar") {
+      if (u.id === Auth.usuario().id) return LO.toast("No puedes quitarte tu propio acceso", "error");
+      if (await LO.confirmar("Quitar acceso", `${nom} ya no podrá entrar al panel. Sus registros de asistencia y rifas se conservan.`, "Quitar acceso")) {
+        Store.data.usuarios = Store.data.usuarios.filter(x => x.id !== u.id); Store.registrar(`Quitó el acceso a ${u.usuario}`); Store.guardar();
+      }
+    }
   }
 
   async function gestionarAcceso(a) {
     const u = Store.data.usuarios.find(x => x.asociadoId === a.id);
-    if (!u) {
-      const sug = U.normal(U.primerNombre(a.nombre) + (a.nombre.split(/\s+/)[1] || "").slice(0, 1)).replace(/[^a-z0-9]/g, "");
-      const res = await LO.modal({
-        titulo: `Dar acceso a ${esc(U.primerNombre(a.nombre))}`,
-        html: `<label class="campo"><span>Usuario</span><input name="u" value="${esc(sug)}" autocapitalize="none"></label>
-          <div class="opciones-tipo"><label class="opcion"><input type="radio" name="rol" value="usuario" checked><span><b>Asociado</b><small>Ve su asistencia, registra sus ventas de rifa y consulta el reglamento.</small></span></label>
-          <label class="opcion"><input type="radio" name="rol" value="admin"><span><b>Administrador</b><small>Pasa lista, gestiona rifas, sorteos y asociados (presidente, tesorero, capitán…).</small></span></label></div>`,
-        acciones: [{ t: "Cancelar", v: null, clase: "btn-suave" }, { t: "Crear acceso", v: m => ({ u: m.querySelector("[name=u]").value.trim(), rol: m.querySelector("input[name=rol]:checked").value }) }]
-      });
-      if (!res || !res.u) return;
-      const clave = Auth.claveTemporal();
-      try {
-        const nu = await Auth.crear({ usuario: res.u, clave, rol: res.rol, asociadoId: a.id, debeCambiar: true });
-        Store.registrar(`Dio acceso (${res.rol === "admin" ? "administrador" : "asociado"}) a ${a.nombre}`); Store.guardar();
-        mensajeAcceso(a, nu.usuario, clave);
-      } catch (err) { LO.toast(err.message, "error"); }
-      return;
-    }
-    const accion = await LO.modal({
-      titulo: `Acceso de ${esc(U.primerNombre(a.nombre))}`,
-      html: `<p class="texto-modal">Usuario <code>${esc(u.usuario)}</code> · ${u.rol === "admin" ? "Administrador" : "Asociado"}${u.debeCambiar ? " · aún no cambia su clave temporal" : ""}</p>`,
-      acciones: [{ t: "Quitar acceso", v: "quitar", clase: "btn-suave" }, { t: u.rol === "admin" ? "Hacer asociado" : "Hacer administrador", v: "rol", clase: "btn-suave" }, { t: "Restablecer clave", v: "clave" }]
-    });
-    if (accion === "clave") { const clave = Auth.claveTemporal(); await Auth.cambiarClave(u, clave); u.debeCambiar = true; Store.registrar(`Restableció la clave de ${a.nombre}`); Store.guardar(); mensajeAcceso(a, u.usuario, clave); }
-    if (accion === "rol") {
-      if (u.rol === "admin" && Store.data.usuarios.filter(x => x.rol === "admin").length === 1) return LO.toast("Debe quedar al menos un administrador", "error");
-      u.rol = u.rol === "admin" ? "usuario" : "admin"; Store.registrar(`Cambió el rol de ${a.nombre} a ${u.rol}`); Store.guardar(); LO.toast("Rol actualizado");
-    }
-    if (accion === "quitar" && await LO.confirmar("Quitar acceso", `${esc(a.nombre)} ya no podrá entrar al panel. Sus registros se conservan.`, "Quitar acceso")) {
-      if (u.id === Auth.usuario().id) return LO.toast("No puedes quitarte tu propio acceso", "error");
-      Store.data.usuarios = Store.data.usuarios.filter(x => x.id !== u.id); Store.registrar(`Quitó el acceso a ${a.nombre}`); Store.guardar();
-    }
+    return u ? gestionarUsuario(u) : crearUsuario({ asoc: a.id });
+  }
+
+  function htmlUsuarios() {
+    const yo = Auth.usuario();
+    const lista = Store.data.usuarios.slice().sort((x, y) => (x.rol === y.rol ? 0 : x.rol === "admin" ? -1 : 1) || (Auth.esCuentaClub(y) - Auth.esCuentaClub(x)) || nombreCuenta(x).localeCompare(nombreCuenta(y), "es"));
+    const nAdm = lista.filter(x => x.rol === "admin").length;
+    return `<section class="tarjeta usuarios-tarjeta"><header class="tarjeta-cab"><h2>${ico("key")} Usuarios y accesos</h2>
+        <div class="acciones-cab"><button class="btn btn-suave btn-sm" data-mi-clave>${ico("key")}<span>Cambiar mi clave</span></button><button class="btn btn-rojo btn-sm" data-crear-usuario>${ico("plus")}<span>Crear usuario</span></button></div></header>
+      <p class="mini">Crea aquí las cuentas de <b>administradores</b> y <b>asociados</b>. Cada uno recibe un usuario y una clave temporal; la primera vez que entra elige su propia clave.</p>
+      <div class="usuarios-resumen"><span>${ico("shield")} ${nAdm} ${nAdm === 1 ? "administrador" : "administradores"}</span><span>${ico("user")} ${lista.length - nAdm} ${lista.length - nAdm === 1 ? "asociado" : "asociados"}</span></div>
+      <ul class="usuarios">${lista.map(x => `<li>
+        <span class="avatar sm">${Auth.esCuentaClub(x) ? ico("shield") : U.iniciales(nombreCuenta(x))}</span>
+        <div class="us-info"><b>${esc(nombreCuenta(x))}${x.id === yo.id ? " <small>(tú)</small>" : ""}</b><small><code>${esc(x.usuario)}</code>${x.debeCambiar ? ` · <span class="txt-warn">clave temporal: aún no entra</span>` : ""}</small></div>
+        <span class="chip-rol ${x.rol === "admin" ? "admin" : ""}">${x.rol === "admin" ? "Administrador" : "Asociado"}</span>
+        <button class="btn btn-suave btn-sm" data-us="${x.id}">${x.id === yo.id ? "Mi clave" : "Gestionar"}</button>
+      </li>`).join("")}</ul>
+      <p class="aviso-local">${AVISO_LOCAL}</p>
+    </section>`;
   }
 
   LO.vistas.asociados = cont => {
@@ -345,7 +431,7 @@
         <dl class="asoc-datos"><div><dt>Asistencia ${U.MESES[+ym.slice(5) - 1].slice(0, 3)}</dt><dd>${r.pct ?? "—"}${r.pct != null ? "%" : ""}</dd></div><div><dt>Cumpleaños</dt><dd>${c ? U.fechaCorta(c.fecha).split(" ").slice(1).join(" ") : "—"}</dd></div></dl>
         <div class="asoc-acc">
           <button class="btn btn-suave btn-sm" data-editar="${a.id}">${ico("edit")}<span>Editar</span></button>
-          <button class="btn btn-sm ${u ? "btn-suave" : "btn-rojo-suave"}" data-acceso="${a.id}">${ico("key")}<span>${u ? (u.rol === "admin" ? "Admin" : "Con acceso") : "Dar acceso"}</span></button>
+          <button class="btn btn-sm ${u ? "btn-suave" : "btn-rojo-suave"}" data-acceso="${a.id}">${ico("key")}<span>${u ? (u.rol === "admin" ? "Admin" : "Con acceso") : "Crear usuario"}</span></button>
           ${a.celular ? `<a class="btn-icono" href="https://wa.me/51${esc(a.celular.replace(/\D/g, "").slice(-9))}" target="_blank" rel="noopener" title="Escribir por WhatsApp">${ico("msg")}</a>` : ""}
         </div></article>`;
     };
@@ -399,10 +485,11 @@
 
   /* ---------------- ajustes ---------------- */
   LO.vistas.ajustes = cont => {
-    const c = Store.data.club, u = Auth.usuario();
+    const c = Store.data.club;
     const bytes = new Blob([JSON.stringify(Store.data)]).size;
     cont.innerHTML = `
       <div class="vista-cab"><div><p class="ceja">Administración</p><h1>Ajustes</h1></div></div>
+      ${htmlUsuarios()}
       <div class="rejilla-2">
         <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("flag")} Club y rifas</h2></header>
           <form class="form-grid" id="f-club">
@@ -411,23 +498,16 @@
             <label class="campo"><span>Números por asociado por defecto</span><input type="number" name="cuota" min="1" step="1" value="${c.cuotaRifa}"></label>
             <button class="btn btn-rojo col-2">${ico("check")}<span>Guardar</span></button>
           </form></section>
-        <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("user")} Mi cuenta</h2></header>
-          <form class="form" id="f-cuenta">
-            <label class="campo"><span>Mi usuario corresponde al asociado</span><select name="asoc"><option value="">— Ninguno —</option>${Store.activos().map(a => `<option value="${a.id}" ${u.asociadoId === a.id ? "selected" : ""}>${esc(a.nombre)}</option>`).join("")}</select></label>
-            <label class="campo"><span>Nueva clave (opcional)</span><input type="password" name="c" minlength="6" placeholder="Déjalo vacío para no cambiarla" autocomplete="new-password"></label>
-            ${Auth.esCuentaClub(u) ? `<p class="mini">${ico("phone")} Mientras el panel esté en modo local, un cambio de clave de esta cuenta vale solo en este dispositivo; en los demás sigue la clave original.</p>` : ""}
-            <button class="btn btn-suave">${ico("check")}<span>Guardar mi cuenta</span></button>
-          </form></section>
+        <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("phone")} Tus datos</h2><span class="mini">${(bytes / 1024).toFixed(1)} KB</span></header>
+          <div class="info-modo">
+            <p><b>Modo local.</b> La asistencia, las rifas y los asociados se guardan en este dispositivo, no en internet. El código de la web es público; tus datos no. Descarga una copia de seguridad cada semana.</p>
+            <p class="mini">${ico("cloud")} Próximo paso: activar la sincronización en la nube para que todos los asociados entren desde su celular con los mismos datos.</p>
+          </div>
+          <div class="botonera">
+            <button class="btn btn-suave" data-exportar>${ico("download")}<span>Descargar copia</span></button>
+            <label class="btn btn-suave">${ico("upload")}<span>Restaurar copia</span><input type="file" accept="application/json,.json" data-importar hidden></label>
+          </div></section>
       </div>
-      <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("phone")} Tus datos</h2><span class="mini">${(bytes / 1024).toFixed(1)} KB</span></header>
-        <div class="info-modo">
-          <p><b>Modo local.</b> La asistencia, las rifas y los asociados se guardan en este dispositivo, no en internet. El código de la web es público; tus datos no. Descarga una copia de seguridad cada semana.</p>
-          <p class="mini">${ico("cloud")} Próximo paso: activar la sincronización en la nube para que todos los asociados entren desde su celular con los mismos datos.</p>
-        </div>
-        <div class="botonera">
-          <button class="btn btn-suave" data-exportar>${ico("download")}<span>Descargar copia de seguridad</span></button>
-          <label class="btn btn-suave">${ico("upload")}<span>Restaurar una copia</span><input type="file" accept="application/json,.json" data-importar hidden></label>
-        </div></section>
       <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("list")} Bitácora</h2><span class="mini">Últimos movimientos</span></header>
         ${Store.data.bitacora.length ? `<ul class="bitacora">${Store.data.bitacora.slice(0, 25).map(b => { const f = new Date(b.f); return `<li><time>${U.pad(f.getDate())}/${U.pad(f.getMonth() + 1)} ${U.pad(f.getHours())}:${U.pad(f.getMinutes())}</time><b>${esc(b.u)}</b><span>${esc(b.a)}</span></li>`; }).join("")}</ul>` : `<p class="mini">Aún no hay movimientos.</p>`}
       </section>
@@ -440,14 +520,11 @@
       c.metaCampus = Math.max(0, +f.get("meta") || 0); c.precioRifa = Math.max(0.5, +f.get("precio") || 5); c.cuotaRifa = Math.max(1, Math.round(+f.get("cuota") || 20));
       Store.registrar("Actualizó los ajustes del club"); Store.guardar(); LO.toast("Ajustes guardados");
     };
-    U.$("#f-cuenta", cont).onsubmit = async e => {
-      e.preventDefault(); const f = new FormData(e.target);
-      if (f.get("asoc") && Store.data.usuarios.some(x => x.asociadoId === f.get("asoc") && x.id !== u.id)) return LO.toast("Ese asociado ya tiene su propio usuario", "error");
-      u.asociadoId = f.get("asoc") || null;
-      if (f.get("c")) { await Auth.cambiarClave(u, f.get("c")); LO.toast("Clave actualizada"); }
-      shell = null; Store.guardar(); LO.toast("Cuenta actualizada");
-    };
     cont.onclick = async e => {
+      if (e.target.closest("[data-crear-usuario]")) return crearUsuario();
+      if (e.target.closest("[data-mi-clave]")) return cambiarMiClave();
+      const us = e.target.closest("[data-us]");
+      if (us) { const x = Store.data.usuarios.find(y => y.id === us.dataset.us); if (x) return x.id === Auth.usuario().id ? cambiarMiClave() : gestionarUsuario(x); }
       if (e.target.closest("[data-exportar]")) { U.descargar(`la-oficina-fc-copia-${U.hoy()}.json`, JSON.stringify(Store.data, null, 1)); Store.registrar("Descargó una copia de seguridad"); Store.guardar(true); LO.toast("Copia de seguridad descargada"); }
       if (e.target.closest("[data-borrar]")) {
         if (!(await LO.confirmar("Borrar todos los datos", "Se eliminarán asociados, jornadas, rifas y cuentas de este dispositivo. <b>No se puede deshacer.</b>", "Borrar todo"))) return;
