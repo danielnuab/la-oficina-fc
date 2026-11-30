@@ -20,8 +20,9 @@
     document.fonts.load(`700 30px ${TXT}`), document.fonts.load(`500 30px ${TXT}`), document.fonts.load(`italic 600 30px ${TXT}`)
   ]).catch(() => {});
 
-  /* convocados = presentes y tardanzas, en el orden en que llegaron */
-  const convocados = j => LO.Asis.presentesDe(j).map(id => Store.asociado(id)).filter(Boolean);
+  /* convocados = presentes y tardanzas, en el orden en que llegaron
+     (en la web pública la jornada ya trae la lista hecha: j.gente = [{nombre, dorsal}]) */
+  const convocados = j => j.gente || LO.Asis.presentesDe(j).map(id => Store.asociado(id)).filter(Boolean);
 
   /* bloques: equipos de 6 en los recreativos; una sola lista en lo demás */
   function bloques(j, lista) {
@@ -228,6 +229,73 @@
       LO.toast("Imagen de convocados descargada");
     },
 
-    dibujar
+    dibujar,
+    web
   };
+
+  /* ---------------- web pública: la última lista cerrada, publicada por el panel en publico/convocados ---------------- */
+  async function web(sec) {
+    if (!sec) return;
+    const doc = await LO.Agenda.leerPublico("convocados");
+    let jornadas = doc && Array.isArray(doc.jornadas) ? doc.jornadas
+      // sin red (o antes de la primera publicación): lo cerrado en este equipo, si lo hay
+      : (Store.data.jornadas || []).filter(j => j.cerrada).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6)
+          .map(j => ({ id: j.id, fecha: j.fecha, tipo: j.tipo, gente: convocados(j).map(a => ({ nombre: a.nombre, dorsal: a.dorsal || "" })) }));
+    jornadas = jornadas.filter(j => j && j.fecha && LO.TIPOS[j.tipo] && Array.isArray(j.gente));
+    const enlace = document.getElementById("nav-convocados");
+    sec.hidden = !jornadas.length;
+    if (enlace) enlace.hidden = !jornadas.length;
+    if (!jornadas.length) return;
+
+    const chip = j => { const d = U.parse(j.fecha); return `${U.cap(U.DIAS[d.getDay()]).slice(0, 3)} ${d.getDate()} ${U.MESES[d.getMonth()].slice(0, 3)}`; };
+    let actual = 0, blob = null;
+    const pintar = async i => {
+      actual = i;
+      const j = jornadas[i], d = U.parse(j.fecha), n = j.gente.length;
+      sec.querySelector(".cw-ceja").textContent = i === 0 ? "Última jornada" : "Jornada anterior";
+      sec.querySelector(".cw-fecha").textContent = `${U.cap(U.DIAS[d.getDay()])} ${d.getDate()} de ${U.MESES[d.getMonth()]} de ${d.getFullYear()} · ${LO.TIPOS[j.tipo].t}${j.tipo === "recreativo" ? " · 6 vs 6" : ""}`;
+      sec.querySelector(".cw-cifra b").textContent = n;
+      sec.querySelector(".cw-cifra span").innerHTML = `${n === 1 ? "convocado" : "convocados"}<br>por orden de llegada`;
+      sec.querySelectorAll("[data-cw]").forEach(b => { const on = +b.dataset.cw === i; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+      const marco = sec.querySelector(".cw-poster"); marco.classList.add("cargando");
+      const im = sec.querySelector(".cw-poster img");
+      const b = await aBlob(await dibujar(j));
+      if (actual !== i) return;
+      blob = b;
+      if (im._url) URL.revokeObjectURL(im._url);
+      im._url = URL.createObjectURL(b); im.src = im._url;
+      im.alt = `Lista de convocados del ${U.fechaLarga(j.fecha)}: ${j.gente.map(g => g.nombre).join(", ")}`;
+      marco.classList.remove("cargando");
+    };
+
+    sec.querySelector(".cw-chips").innerHTML = jornadas.map((j, i) => `<button class="cw-chip" data-cw="${i}" aria-pressed="false">${esc(chip(j))}</button>`).join("");
+    sec.querySelector(".cw-hist").hidden = jornadas.length < 2;
+    sec.addEventListener("click", async e => {
+      const c = e.target.closest("[data-cw]"); if (c) return pintar(+c.dataset.cw);
+      const j = jornadas[actual];
+      if (e.target.closest("[data-cw-descargar]")) { if (blob) U.descargar(nombreArchivo(j), blob, "image/png"); return; }
+      if (e.target.closest("[data-cw-compartir]")) {
+        if (!blob) return;
+        const f = new File([blob], nombreArchivo(j), { type: "image/png" });
+        const texto = `Lista de convocados · ${U.cap(U.fechaLarga(j.fecha))} · ${LO.CLUB.corto}`;
+        if (navigator.canShare && navigator.canShare({ files: [f] })) {
+          try { await navigator.share({ files: [f], title: texto, text: texto }); return; } catch (er) { if (er && er.name === "AbortError") return; }
+        }
+        U.descargar(nombreArchivo(j), blob, "image/png");
+        LO.toast("Imagen descargada: adjúntala en WhatsApp");
+        return;
+      }
+      if (e.target.closest(".cw-poster") && blob) {
+        e.preventDefault();
+        const v = document.createElement("div");
+        v.className = "cw-visor"; v.setAttribute("role", "dialog"); v.setAttribute("aria-label", "Lista de convocados ampliada");
+        v.innerHTML = `<img src="${sec.querySelector(".cw-poster img").src}" alt=""><button class="btn-icono cw-cerrar" aria-label="Cerrar">${ico("x")}</button>`;
+        const cerrar = () => { v.remove(); removeEventListener("keydown", tecla); document.body.classList.remove("sin-scroll"); };
+        const tecla = ev => { if (ev.key === "Escape") cerrar(); };
+        v.addEventListener("click", cerrar); addEventListener("keydown", tecla);
+        document.body.append(v); document.body.classList.add("sin-scroll");
+      }
+    });
+    pintar(0);
+  }
 })();

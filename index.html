@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilos.css?v=6">
+  <link rel="stylesheet" href="css/estilos.css?v=7">
   <link rel="preload" as="image" href="assets/escudo-claro.png">
   <script>/* el telón de ingreso solo en la web pública (no al abrir directo el panel) y si se permiten animaciones */
     if (!/^#\//.test(location.hash) && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("js", "telon-activo");</script>
@@ -68,12 +68,14 @@
       <a class="marca" href="#inicio"><img src="assets/escudo-claro.png" alt="Escudo de La Oficina FC"><span>La Oficina<small>Fútbol Club</small></span></a>
       <nav class="menu" id="menu">
         <a href="#historia">El club</a>
+        <a href="#convocados-web" id="nav-convocados" hidden>Convocados</a>
         <a href="#eventos">Eventos</a>
         <a href="#cumpleanos">Cumpleaños</a>
         <a href="#campus">Campus 3D</a>
         <a href="#ruta">Hoja de ruta</a>
         <a href="#junta">Junta</a>
         <a href="#normas">Normas</a>
+        <a href="#patrocinadores">Patrocinadores</a>
       </nav>
       <a class="btn btn-rojo btn-sm cab-panel" href="#/ingresar"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Panel de asociados</span></a>
       <button class="btn-icono menu-btn" id="menu-btn" aria-label="Abrir menú" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3 12h18M3 6h18M3 18h18"/></svg></button>
@@ -93,6 +95,7 @@
           <a class="btn btn-rojo btn-grande" href="#/ingresar"><span>Entrar al panel</span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></a>
           <a class="btn btn-fantasma btn-grande" href="#normas"><span>Normas internas</span></a>
         </div>
+        <p class="heroe-kit rv"><span data-swoosh></span><span>Indumentaria oficial</span></p>
       </div>
       <div class="heroe-escudo" aria-hidden="true">
         <div class="halo"></div>
@@ -117,6 +120,26 @@
         <div id="eventos-cont"></div>
         <div class="ancla" id="cumpleanos"></div>
         <div class="cumples-bloque" id="cumples-cont"></div>
+      </div>
+    </section>
+
+    <section class="seccion convocados-web" id="convocados-web" hidden>
+      <div class="contenedor cw-in">
+        <div class="cw-texto">
+          <p class="ceja cw-ceja">Última jornada</p>
+          <h2 class="titulo">Lista de <span class="rojo">convocados</span></h2>
+          <p class="cw-fecha"></p>
+          <div class="cw-cifra"><b>—</b><span></span></div>
+          <div class="cw-acciones">
+            <button class="btn btn-rojo btn-grande" data-cw-compartir><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span>Compartir</span></button>
+            <button class="btn btn-fantasma btn-grande" data-cw-descargar><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Descargar</span></button>
+          </div>
+          <div class="cw-hist" hidden><p class="mini">Jornadas anteriores</p><div class="cw-chips"></div></div>
+        </div>
+        <a class="cw-poster cargando" href="#convocados-web" aria-label="Ampliar la lista de convocados">
+          <span class="cw-poster-in"><img alt=""><span class="giro" aria-hidden="true"></span></span>
+          <span class="cw-lupa"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg>Ampliar</span>
+        </a>
       </div>
     </section>
 
@@ -205,10 +228,29 @@
       </div>
     </section>
 
+    <section class="seccion oscura" id="patrocinadores">
+      <div class="contenedor">
+        <div class="cab-seccion rv">
+          <p class="ceja">Nos acompañan</p>
+          <h2 class="titulo">Patrocinadores</h2>
+          <p class="bajada">Las empresas que creen en el club y hacen posible cada jornada, cada torneo y el sueño del Campus La Oficina.</p>
+        </div>
+        <div class="marca-oficial rv">
+          <div class="mo-swoosh" data-swoosh></div>
+          <div class="mo-texto">
+            <p class="ceja">Marca deportiva</p>
+            <h3>Indumentaria oficial</h3>
+            <p>El swoosh rojo de Nike viste al club en cada jornada, reto y torneo.</p>
+          </div>
+        </div>
+        <div class="patro-grid" id="patro-grid"></div>
+      </div>
+    </section>
+
     <footer class="pie">
       <div class="contenedor pie-in">
-        <div class="pie-marca"><img src="assets/escudo-completo.png" alt="La Oficina FC"><p>¡Somos la oficina del fútbol!</p></div>
-        <div><h4>El club</h4><a href="#historia">Historia</a><a href="#eventos">Eventos</a><a href="#cumpleanos">Cumpleaños</a><a href="#ruta">Hoja de ruta</a><a href="#campus">Campus La Oficina</a><a href="#junta">Junta directiva</a></div>
+        <div class="pie-marca"><img src="assets/escudo-completo.png" alt="La Oficina FC"><p>¡Somos la oficina del fútbol!</p><span class="pie-kit"><span data-swoosh></span>Indumentaria oficial</span></div>
+        <div><h4>El club</h4><a href="#historia">Historia</a><a href="#eventos">Eventos</a><a href="#cumpleanos">Cumpleaños</a><a href="#ruta">Hoja de ruta</a><a href="#campus">Campus La Oficina</a><a href="#junta">Junta directiva</a><a href="#patrocinadores">Patrocinadores</a></div>
         <div><h4>Documentos</h4><div id="pie-docs"></div></div>
         <div><h4>Jornadas</h4><p>Lunes y viernes · 6 vs 6</p><p>11 vs 11 mensual en el Estadio Municipal "Ricardo Cruzalegui"</p><p>Yurimaguas, Loreto</p></div>
       </div>
@@ -219,14 +261,14 @@
   <!-- ===================== PANEL ===================== -->
   <div id="app" hidden></div>
 
-  <script src="js/contenido.js?v=6"></script>
-  <script src="js/nucleo.js?v=6"></script>
-  <script src="js/asistencia.js?v=6"></script>
-  <script src="js/convocados.js?v=6"></script>
-  <script src="js/foto.js?v=6"></script>
-  <script src="js/rifas.js?v=6"></script>
-  <script src="js/agenda.js?v=6"></script>
-  <script src="js/panel.js?v=6"></script>
-  <script src="js/sitio.js?v=6"></script>
+  <script src="js/contenido.js?v=7"></script>
+  <script src="js/nucleo.js?v=7"></script>
+  <script src="js/asistencia.js?v=7"></script>
+  <script src="js/convocados.js?v=7"></script>
+  <script src="js/foto.js?v=7"></script>
+  <script src="js/rifas.js?v=7"></script>
+  <script src="js/agenda.js?v=7"></script>
+  <script src="js/panel.js?v=7"></script>
+  <script src="js/sitio.js?v=7"></script>
 </body>
 </html>

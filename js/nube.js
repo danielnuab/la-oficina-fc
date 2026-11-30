@@ -62,6 +62,10 @@ function construirDocs(d) {
   docs.set("club/datos", limpio({ v: d.v || 2, club: d.club, asociados, semillaVista: d.semillaVista || {} }));
   docs.set("club/privado", limpio({ celulares }));
   docs.set("publico/web", limpio({ cumples: (d.asociados || []).filter(a => a.activo && a.cumple).map(a => ({ id: a.id, nombre: a.nombre, apodo: a.apodo || "", cumple: a.cumple, dorsal: a.dorsal || "", cargo: a.cargo || "" })) }));
+  // lista de convocados de las últimas jornadas cerradas, para la web pública (solo nombre y dorsal)
+  const cerradas = (d.jornadas || []).filter(j => j.cerrada).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6);
+  docs.set("publico/convocados", limpio({ jornadas: cerradas.map(j => ({ id: j.id, fecha: j.fecha, tipo: j.tipo,
+    gente: LO.Asis.presentesDe(j).map(id => (d.asociados || []).find(a => a.id === id)).filter(Boolean).map(a => ({ nombre: a.nombre, dorsal: a.dorsal || "" })) })) }));
   (d.jornadas || []).forEach(j => docs.set("jornadas/" + j.id, limpio(j)));
   (d.rifas || []).forEach(r => {
     const { numeros, ...meta } = r;

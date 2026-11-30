@@ -128,13 +128,21 @@
   const valor = v => v == null ? null : "stringValue" in v ? v.stringValue : "integerValue" in v ? +v.integerValue : "doubleValue" in v ? v.doubleValue
     : "booleanValue" in v ? v.booleanValue : "mapValue" in v ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, valor(x)]))
     : "arrayValue" in v ? (v.arrayValue.values || []).map(valor) : null;
-  G.cargarPublicos = async () => {
+  // lee un documento de publico/ sin sesión; null si no existe o no hay red
+  G.leerPublico = async id => {
     try {
       const f = LO.FIREBASE;
-      const r = await fetch(`https://firestore.googleapis.com/v1/projects/${f.projectId}/databases/(default)/documents/publico/web?key=${f.apiKey}`, { cache: "no-store" });
-      if (!r.ok) return false;
+      const r = await fetch(`https://firestore.googleapis.com/v1/projects/${f.projectId}/databases/(default)/documents/publico/${id}?key=${f.apiKey}`, { cache: "no-store" });
+      if (!r.ok) return null;
       const j = await r.json();
-      const lista = valor((j.fields || {}).cumples);
+      return Object.fromEntries(Object.entries(j.fields || {}).map(([k, x]) => [k, valor(x)]));
+    } catch { return null; }
+  };
+  G.cargarPublicos = async () => {
+    try {
+      const doc = await G.leerPublico("web");
+      if (!doc) return false;
+      const lista = doc.cumples;
       if (!Array.isArray(lista)) return false;
       G.publicos = lista.map(x => ({ ...x, activo: true }));
       return true;

@@ -67,6 +67,22 @@
     U.$("#pie-docs").innerHTML = LO.ENLACES.map(l => `<a href="${l.url}" target="_blank" rel="noopener">${esc(l.t)}</a>`).join("");
     U.$("#anio").textContent = new Date().getFullYear();
 
+    // marca deportiva (swoosh rojo) y patrocinadores
+    U.$$("[data-swoosh]").forEach(el => { el.innerHTML = LO.SWOOSH; });
+    U.$("#patro-grid").innerHTML = LO.PATROCINADORES.map((p, i) => `
+      <figure class="patro rv" style="--d:${(i % 4) * 80}ms">
+        <span class="patro-logo"><img src="assets/patrocinadores/${p.id}.jpg?v=1" alt="Logo de ${esc(p.t)}" loading="lazy" width="640" height="640"></span>
+        <figcaption class="patro-pie"><h3>${esc(p.t)}</h3>${p.d ? `<p>${esc(p.d)}</p>` : ""}</figcaption>
+      </figure>`).join("") + `
+      <a class="patro patro-cta rv" style="--d:${(LO.PATROCINADORES.length % 4) * 80}ms" href="#junta">
+        <span class="patro-cta-mas" aria-hidden="true">+</span>
+        <h3>Tu marca aquí</h3>
+        <p>¿Tu empresa quiere acompañar al club? Conversa con la Junta Directiva.</p>
+      </a>`;
+
+    // la última lista de convocados (la publica el panel al cerrar la lista)
+    LO.Convocados.web(U.$("#convocados-web"));
+
     // datos del héroe
     const dias = U.diasEntre(LO.CLUB.fundacion, U.hoy());
     const elDias = U.$("#dias-club");
