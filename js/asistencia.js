@@ -333,7 +333,7 @@
             <h1>${U.cap(U.fechaLarga(j.fecha))}</h1>
             <p class="sub">${TIPOS[j.tipo].t} · ${TIPOS[j.tipo].d}</p></div>
           ${admin ? `<div class="acciones-cab">
-            <label class="interruptor ${j.foto ? "on" : ""}">${ico("camera")}<input type="checkbox" data-foto ${j.foto ? "checked" : ""}><span>Foto oficial ${j.foto ? "tomada" : "pendiente"}</span></label>
+            <button class="btn btn-sm ${j.foto ? "btn-verde" : "btn-suave"}" data-foto-ir>${ico(j.foto ? "check" : "camera")}<span>${j.foto ? "Foto oficial subida" : "Subir foto oficial"}</span></button>
             <button class="btn btn-suave btn-sm" data-editar>${ico("edit")}<span>Tipo</span></button>
             <button class="btn btn-suave btn-sm" data-borrar>${ico("trash")}</button>
           </div>` : ""}
@@ -356,7 +356,9 @@
             <label class="campo"><span>Nota de la jornada</span><textarea rows="2" data-nota placeholder="Ej.: resultado, cancha, quién recaudó el alquiler" ${admin ? "" : "disabled"}>${esc(j.nota || "")}</textarea></label>
           </section>
         </div>
+        ${LO.Foto.html(j)}
         ${j.cerrada ? LO.Convocados.html(j) : ""}`;
+      LO.Foto.pintar(cont, j);
       if (j.cerrada) LO.Convocados.pintar(cont, j);
     };
 
@@ -382,10 +384,16 @@
     };
 
     pintar();
+    LO.Foto.alCambiar = pintar;
     cont.onclick = async e => {
+      if (e.target.closest("[data-foto-compartir]")) return LO.Foto.compartir(j);
+      if (e.target.closest("[data-foto-descargar]")) return LO.Foto.descargar(j);
       if (e.target.closest("[data-conv-compartir]")) return LO.Convocados.compartir(cont, j);
       if (e.target.closest("[data-conv-descargar]")) return LO.Convocados.descargar(cont, j);
       if (!admin) return;
+      if (e.target.closest("[data-foto-subir]")) return LO.Foto.elegir(cont, j);
+      if (e.target.closest("[data-foto-quitar]")) return LO.Foto.quitar(cont, j);
+      if (e.target.closest("[data-foto-ir]")) { if (!j.foto) return LO.Foto.elegir(cont, j); return cont.querySelector("#foto-oficial")?.scrollIntoView({ behavior: "smooth", block: "start" }); }
       const b = e.target.closest("[data-est],[data-toggle],[data-borrar],[data-editar],[data-reorden],[data-cerrar]");
       if (!b) return;
       if (b.dataset.est) return fijar(b.dataset.id, b.dataset.est);
@@ -399,6 +407,7 @@
       if (b.dataset.borrar !== undefined) {
         if (!(await LO.confirmar("Eliminar jornada", `Se borrará la jornada del ${U.fechaLarga(j.fecha)} con todos sus registros. No se puede deshacer.`, "Eliminar"))) return;
         Store.data.jornadas = Store.data.jornadas.filter(x => x.id !== j.id);
+        if (j.foto) LO.Foto.borrarDeJornada(j.id);
         Store.registrar(`Eliminó la jornada del ${U.fechaNum(j.fecha)}`); Store.guardar(true);
         LO.toast("Jornada eliminada"); return LO.ir("#/panel/asistencia");
       }
@@ -414,7 +423,6 @@
       }
     };
     cont.onchange = e => {
-      if (e.target.matches("[data-foto]")) { j.foto = e.target.checked; Store.guardar(true); pintar(); if (j.foto) LO.toast("Foto oficial registrada (norma 16)"); }
       if (e.target.matches("[data-nota]")) { j.nota = e.target.value.trim(); Store.guardar(true); LO.toast("Nota guardada"); }
     };
     cont.oninput = e => {

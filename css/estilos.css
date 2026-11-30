@@ -1009,3 +1009,68 @@ body.sin-senal .chip-sin-senal { display: inline-flex; align-items: center; gap:
 .conv-lado { display: grid; gap: 10px; align-content: start; max-width: 360px; }
 .conv-titulo { margin: 0; font: 900 2.4rem/1 var(--display); text-transform: uppercase; }
 @media (max-width: 760px) { .conv-cuerpo { grid-template-columns: 1fr; } .conv-lado { max-width: none; } }
+
+/* =========================================================
+   Telón de ingreso ("Franjas"): las franjas diagonales de los
+   documentos del club barren la pantalla, dejan el escudo
+   sellado y una franja roja se lo lleva para destapar la web.
+   Sin JavaScript no hay telón: la página se ve de una vez.
+   ========================================================= */
+.telon { display: none; }
+.js .telon { display: grid; place-items: center; position: fixed; inset: 0; z-index: 200; overflow: hidden; background: var(--negro); }
+.telon * { pointer-events: none; }
+.telon-franja { position: absolute; top: -30%; bottom: -30%; left: 0; width: 38vw; transform: translateX(-160vw) skewX(-18deg); animation: telonPasa 1.05s cubic-bezier(.65, 0, .35, 1) both; }
+.telon-franja.f1 { background: var(--rojo-3); animation-delay: .05s; }
+.telon-franja.f2 { background: var(--rojo); width: 30vw; animation-delay: .15s; }
+.telon-franja.f3 { background: var(--blanco); width: 5vw; animation-delay: .26s; }
+@keyframes telonPasa { to { transform: translateX(180vw) skewX(-18deg); } }
+.telon-fondo { position: absolute; inset: 0; background: repeating-linear-gradient(-72deg, transparent 0 6vw, rgba(224, 22, 31, .06) 6vw 7vw); opacity: 0; animation: telonFondo 1s ease .8s forwards; }
+@keyframes telonFondo { to { opacity: 1; } }
+.telon-flash { position: absolute; inset: 0; background: #fff; opacity: 0; mix-blend-mode: overlay; animation: telonFlash .45s ease-out .78s both; }
+@keyframes telonFlash { 15% { opacity: .55; } 100% { opacity: 0; } }
+.telon-pieza { position: relative; display: flex; align-items: center; gap: 5vmin; }
+.telon-escudo { width: 19vmin; max-width: 170px; aspect-ratio: 381 / 661; background: url(../assets/escudo-claro.png) center / contain no-repeat; animation: telonSello .55s cubic-bezier(.2, 1.4, .4, 1) .62s both; }
+@keyframes telonSello { 0% { scale: 2.4; opacity: 0; rotate: -8deg; } 60% { opacity: 1; } 100% { scale: 1; rotate: 0deg; } }
+.telon-nombre { display: grid; gap: .6vmin; }
+.telon-linea { display: block; clip-path: inset(-1em -1em 0 -1em); }
+.telon-linea span { display: block; font: 900 min(11vmin, 100px) / .86 var(--display); text-transform: uppercase; color: var(--blanco); animation: telonSube .7s cubic-bezier(.16, 1, .3, 1) both; }
+.telon-linea:nth-child(1) span { animation-delay: .95s; }
+.telon-linea:nth-child(2) span { animation-delay: 1.07s; color: var(--rojo); }
+@keyframes telonSube { from { transform: translateY(105%); } }
+.telon-dato { margin-top: 1.6vmin; font: 800 max(10px, min(1.9vmin, 15px)) / 1 var(--texto); letter-spacing: .36em; text-transform: uppercase; color: var(--gris); animation: telonAparece .6s ease 1.4s both; }
+@keyframes telonAparece { from { opacity: 0; } }
+.telon-barrido { position: absolute; top: -30%; bottom: -30%; left: 0; width: 70vw; z-index: 5; background: linear-gradient(90deg, var(--rojo-3), var(--rojo)); transform: translateX(-200vw) skewX(-18deg); }
+.telon.fuera .telon-barrido { animation: telonBarre .85s cubic-bezier(.65, 0, .35, 1) both; }
+@keyframes telonBarre { to { transform: translateX(200vw) skewX(-18deg); } }
+/* a mitad del barrido, con la pantalla tapada, el telón se vacía y deja ver la web */
+.telon.fuera .telon-pieza, .telon.fuera .telon-fondo, .telon.fuera .telon-franja, .telon.fuera .telon-flash { visibility: hidden; transition: visibility 0s .42s; }
+.telon.fuera { background: transparent; transition: background 0s .42s; }
+@media (max-aspect-ratio: 4 / 5) {
+  .telon-pieza { flex-direction: column; gap: 4vmin; text-align: center; }
+  .telon-escudo { width: 26vmin; }
+  .telon-linea span { font-size: 12.5vmin; }
+  .telon-franja { width: 60vw; } .telon-franja.f2 { width: 46vw; } .telon-franja.f3 { width: 8vw; }
+  .telon-barrido { width: 120vw; }
+}
+/* el inicio no arranca sus animaciones hasta que se va el telón */
+.telon-activo .heroe *, .telon-activo .heroe *::before, .telon-activo .heroe *::after { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .js .telon { display: none; } }
+
+/* ---------- foto oficial post partido ---------- */
+.foto-oficial { margin-top: 16px; }
+.foto-cuerpo { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.foto-marco { margin: 0; border-radius: 14px; overflow: hidden; background: var(--carta-2); border: 1px solid var(--linea); box-shadow: 0 24px 50px -28px rgba(0, 0, 0, .9); }
+.foto-marco img { width: 100%; height: auto; }
+.foto-lado { display: grid; gap: 10px; align-content: start; max-width: 360px; }
+.foto-hora { margin: 0; font: 900 3rem/1 var(--display); }
+.foto-hora small { display: block; margin-top: 6px; font: 600 .9rem var(--texto); color: var(--gris); }
+.foto-admin { display: flex; gap: 8px; flex-wrap: wrap; }
+.foto-vacia { grid-column: 1 / -1; display: grid; place-items: center; gap: 10px; min-height: 140px; }
+.foto-subir { grid-column: 1 / -1; display: grid; justify-items: center; gap: 8px; padding: 34px 22px; text-align: center; border: 1.5px dashed var(--linea-2); border-radius: 16px; transition: border-color .2s, background .2s; }
+.foto-subir:hover { border-color: var(--rojo); background: var(--rojo-suave); }
+.foto-subir b { font: 800 1.35rem/1.1 var(--display); text-transform: uppercase; }
+.foto-subir > span:last-child { color: var(--gris); font-size: .88rem; max-width: 56ch; }
+.foto-subir-ico { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: var(--rojo-suave); color: var(--rojo); }
+.foto-subir-ico .ico { width: 26px; height: 26px; }
+.foto-previa { width: 100%; border-radius: 12px; margin-bottom: 12px; }
+@media (max-width: 760px) { .foto-cuerpo { grid-template-columns: 1fr; } .foto-lado { max-width: none; } }

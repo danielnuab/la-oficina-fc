@@ -12,7 +12,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
-  doc, getDoc, onSnapshot, collection, query, orderBy, limit, writeBatch, updateDoc, setDoc
+  doc, getDoc, onSnapshot, collection, query, orderBy, limit, writeBatch, updateDoc, setDoc, deleteDoc
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 // Configuración PÚBLICA de la app web (no es secreta: la seguridad la dan las reglas de Firestore)
@@ -341,6 +341,11 @@ N.importarLocal = d => {
   Store.registrar("Subió a la nube los datos del modo local de un dispositivo");
   return subir();
 };
+
+/* ---------- fotos oficiales: un documento por jornada, se lee solo al abrirla ---------- */
+N.fotoLeer = async jid => { const s = await getDoc(doc(db, "fotos", jid)); return s.exists() ? s.data() : null; };
+N.fotoGuardar = (jid, datos) => setDoc(doc(db, "fotos", jid), datos);
+N.fotoBorrar = jid => deleteDoc(doc(db, "fotos", jid));
 
 /* ---------- conexión ---------- */
 addEventListener("online", () => { N.enLinea = true; document.body.classList.remove("sin-senal"); });

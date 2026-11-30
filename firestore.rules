@@ -34,6 +34,8 @@ service cloud.firestore {
     match /club/privado { allow read, write: if esAdmin(); }
     match /jornadas/{id} { allow read: if esMiembro(); allow write: if esAdmin(); }
     match /rifas/{id} { allow read: if esMiembro(); allow write: if esAdmin(); }
+    // foto oficial post partido de cada jornada (norma 16): una imagen por documento
+    match /fotos/{id} { allow read: if esMiembro(); allow write: if esAdmin(); }
     // ventas de rifa por vendedor: cada asociado solo toca las de su propio talonario
     match /ventas/{id} {
       allow read: if esMiembro();

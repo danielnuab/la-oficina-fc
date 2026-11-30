@@ -1,6 +1,6 @@
 /* Funciona sin señal en la cancha: primero la red, si no hay, la copia guardada. */
-const CACHE = "lofc-v5";
-const BASE = ["./", "index.html", "css/estilos.css", "js/contenido.js", "js/nucleo.js", "js/asistencia.js", "js/convocados.js", "js/rifas.js", "js/agenda.js", "js/panel.js", "js/sitio.js", "js/estadio3d.js", "js/nube.js", "assets/escudo.png", "assets/escudo-claro.png", "assets/escudo-completo.png", "assets/favicon.png", "manifest.webmanifest"];
+const CACHE = "lofc-v6";
+const BASE = ["./", "index.html", "css/estilos.css", "js/contenido.js", "js/nucleo.js", "js/asistencia.js", "js/convocados.js", "js/foto.js", "js/rifas.js", "js/agenda.js", "js/panel.js", "js/sitio.js", "js/estadio3d.js", "js/nube.js", "assets/escudo.png", "assets/escudo-claro.png", "assets/escudo-completo.png", "assets/favicon.png", "manifest.webmanifest"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
