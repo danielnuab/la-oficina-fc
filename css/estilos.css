@@ -1306,3 +1306,15 @@ body.sin-senal .chip-sin-senal { display: inline-flex; align-items: center; gap:
   .vw-validar { grid-template-columns: 1fr; }
   .vw-captura { min-height: 180px; }
 }
+
+/* numeración de talonarios */
+.tal-info p { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; padding: 9px 12px; border-radius: 12px; font-size: .88rem; }
+.tal-info .ico { margin-top: 2px; flex-shrink: 0; }
+.tal-bien { background: rgba(47, 191, 113, .1); color: #9fdcb9; }
+.tal-mal { background: rgba(240, 73, 73, .1); color: #ffb0b0; }
+.tal-vacio { text-align: center; color: var(--gris); padding: 26px 16px !important; }
+.tal-vacio .ico { vertical-align: -3px; color: var(--rojo); margin-right: 4px; }
+.acciones-fila .btn-icono { width: 34px; height: 34px; vertical-align: middle; margin-right: 4px; }
+.sel-mis-rifas { margin-bottom: .5rem; max-width: 100%; }
+.repartir-op { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.repartir-op .mini { margin: 0; }

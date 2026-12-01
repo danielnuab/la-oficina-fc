@@ -22,6 +22,16 @@
   R.totalNumeros = r => Object.values(r.talonarios).reduce((s, t) => s + (t.hasta - t.desde + 1), 0) + (r.web ? r.web.hasta - r.web.desde + 1 : 0);
   // números del bloque que se vende en la página del sorteo (no son de ningún talonario)
   R.esWeb = (r, n) => !!r.web && n >= r.web.desde && n <= r.web.hasta;
+  // talonarios u otros bloques con los que se cruzaría el rango [d, h] (salvo el del propio asociado)
+  R.choques = (r, d, h, salvo) => {
+    const out = Object.entries(r.talonarios).filter(([id, t]) => id !== salvo && t.desde <= h && d <= t.hasta)
+      .map(([id, t]) => { const a = Store.asociado(id); return `${a ? U.nombreCorto(a.nombre) : "otro talonario"} (${R.fmt(r, t.desde)}–${R.fmt(r, t.hasta)})`; });
+    if (r.web && r.web.desde <= h && d <= r.web.hasta) out.push(`la venta web (${R.fmt(r, r.web.desde)}–${R.fmt(r, r.web.hasta)})`);
+    return out;
+  };
+  R.vendidosEn = (r, d, h) => Object.keys(r.numeros).map(Number).filter(n => n >= d && n <= h).sort((a, b) => a - b);
+  // rifas en las que el asociado tiene talonario: primero las que siguen en venta
+  R.deAsociado = aid => R.lista().filter(r => r.talonarios[aid]).sort((a, b) => (!!a.sorteo - !!b.sorteo));
   R.nombreVendedor = (r, id, n, corto) => { const v = Store.asociado(id); return v ? (corto ? U.nombreCorto(v.nombre) : v.nombre) : R.esWeb(r, n) ? "Página web" : "—"; };
   R.resumen = r => {
     const c = { V: 0, C: 0, R: 0 };
@@ -76,11 +86,12 @@
         <label class="campo"><span>Mes</span><input type="month" name="mes" value="${base.mes}"></label>
         <label class="campo"><span>Fecha del sorteo</span><input type="date" name="fecha" value="${base.fechaSorteo}"></label>
         <label class="campo"><span>Precio por número (S/)</span><input type="number" name="precio" min="0.5" step="0.5" value="${base.precio}"></label>
-        <label class="campo"><span>Números por asociado</span><input type="number" name="cuota" min="1" max="500" step="1" value="${base.porAsociado}" ${nueva ? "" : "disabled"}></label>
+        <label class="campo"><span>Números por asociado <small>(sugerido)</small></span><input type="number" name="cuota" min="1" max="500" step="1" value="${base.porAsociado}"></label>
         <div class="col-2"><p class="etiqueta">Premios <small>(el 1° es el premio mayor y se sortea al final)</small></p>
           <div id="premios">${base.premios.map(filaPremio).join("")}</div>
           <button type="button" class="btn btn-suave btn-sm" data-agregar>${ico("plus")}<span>Agregar premio</span></button></div>
-        ${nueva ? `<p class="mini col-2">${ico("ticket")} Se entregará un talonario de <b data-cuota-txt>${base.porAsociado}</b> números a cada uno de los <b>${Store.activos().length}</b> asociados activos, numerados en orden alfabético.</p>` : ""}
+        ${nueva ? `<div class="col-2 repartir-op"><label class="interruptor on"><input type="checkbox" name="repartir" checked><span>${ico("ticket")} Repartir ya los talonarios</span></label>
+          <p class="mini" data-repartir-txt></p></div>` : `<p class="mini col-2">La cantidad por asociado solo se usa como sugerencia al entregar talonarios nuevos. La numeración de cada asociado se cambia en su fila de "Talonarios por asociado".</p>`}
       </form>`,
       alAbrir: m => {
         m.addEventListener("click", e => {
@@ -88,32 +99,35 @@
           const q = e.target.closest("[data-quitar]");
           if (q) { q.closest(".premio-fila").remove(); m.querySelectorAll(".premio-fila .lugar").forEach((s, i) => { s.textContent = (i + 1) + "°"; }); }
         });
-        const cuota = m.querySelector("[name=cuota]"), txt = m.querySelector("[data-cuota-txt]");
-        if (cuota && txt) cuota.oninput = () => { txt.textContent = cuota.value; };
+        const cuota = m.querySelector("[name=cuota]"), rep = m.querySelector("[name=repartir]"), txt = m.querySelector("[data-repartir-txt]");
+        const explicar = () => { if (!rep) return; rep.closest(".interruptor").classList.toggle("on", rep.checked); txt.innerHTML = rep.checked ? `Cada uno de los <b>${Store.activos().length}</b> asociados activos recibe <b>${esc(cuota.value)}</b> números, en orden alfabético. Después puedes cambiar la numeración de cualquiera.` : "La rifa se crea sin talonarios: tú asignas la numeración de cada asociado desde \"Talonarios por asociado\"."; };
+        if (rep) { cuota.oninput = rep.onchange = explicar; explicar(); }
       },
       acciones: [{ t: "Cancelar", v: null, clase: "btn-suave" }, {
-        t: nueva ? "Crear rifa y repartir talonarios" : "Guardar cambios",
+        t: nueva ? "Crear rifa" : "Guardar cambios",
         antes: m => { const premios = [...m.querySelectorAll(".pr-nom")].filter(i => i.value.trim()); if (!premios.length) { LO.toast("Agrega al menos un premio", "error"); return false; } if (!m.querySelector("[name=titulo]").value.trim()) { LO.toast("Ponle un nombre a la rifa", "error"); return false; } },
         v: m => ({
           titulo: m.querySelector("[name=titulo]").value.trim(), mes: m.querySelector("[name=mes]").value || ym,
           fechaSorteo: m.querySelector("[name=fecha]").value || base.fechaSorteo, precio: Math.max(0.5, +m.querySelector("[name=precio]").value || 5),
           porAsociado: Math.max(1, Math.min(500, Math.round(+m.querySelector("[name=cuota]").value || 20))),
-          premios: [...m.querySelectorAll(".premio-fila")].map(f => ({ id: f.dataset.pid, nombre: f.querySelector(".pr-nom").value.trim(), valor: +f.querySelector(".pr-val").value || 0 })).filter(p => p.nombre)
+          premios: [...m.querySelectorAll(".premio-fila")].map(f => ({ id: f.dataset.pid, nombre: f.querySelector(".pr-nom").value.trim(), valor: +f.querySelector(".pr-val").value || 0 })).filter(p => p.nombre),
+          repartir: !!(m.querySelector("[name=repartir]") || {}).checked
         })
       }]
     });
     if (!res) return;
     if (nueva) {
-      const rifa = { id: U.uid(), ...res, talonarios: {}, numeros: {}, sorteo: null, estado: "abierta", creado: new Date().toISOString() };
-      Store.activos().forEach((a, i) => { rifa.talonarios[a.id] = { desde: i * res.porAsociado + 1, hasta: (i + 1) * res.porAsociado }; });
+      const { repartir, ...datos } = res;
+      const rifa = { id: U.uid(), ...datos, talonarios: {}, numeros: {}, sorteo: null, estado: "abierta", creado: new Date().toISOString() };
+      if (repartir) Store.activos().forEach((a, i) => { rifa.talonarios[a.id] = { desde: i * res.porAsociado + 1, hasta: (i + 1) * res.porAsociado }; });
       Store.data.rifas.forEach(x => { if (x.estado === "abierta" && x.sorteo) x.estado = "cerrada"; });
       Store.data.rifas.push(rifa);
       Store.registrar(`Creó la ${rifa.titulo} (${Object.keys(rifa.talonarios).length} talonarios)`);
       seleccion = rifa.id;
       Store.guardar();
-      LO.toast("Rifa creada y talonarios repartidos");
+      LO.toast(repartir ? "Rifa creada y talonarios repartidos" : "Rifa creada: asigna la numeración de cada asociado");
     } else {
-      Object.assign(r, { titulo: res.titulo, mes: res.mes, fechaSorteo: res.fechaSorteo, precio: res.precio, premios: res.premios });
+      Object.assign(r, { titulo: res.titulo, mes: res.mes, fechaSorteo: res.fechaSorteo, precio: res.precio, premios: res.premios, porAsociado: res.porAsociado });
       Store.registrar(`Editó la ${r.titulo}`); Store.guardar(); LO.toast("Rifa actualizada");
     }
   }
@@ -128,6 +142,71 @@
     Store.registrar(`Entregó ${sin.length} talonarios nuevos en la ${r.titulo}`); Store.guardar();
   }
 
+  /* numeración a mano: asignar un talonario (aid vacío) o cambiar/quitar el de un asociado */
+  async function editarTalonario(r, aid) {
+    if (r.sorteo) return LO.toast("La rifa ya se sorteó: su numeración no se puede cambiar", "error");
+    const nuevo = !aid || !r.talonarios[aid];
+    const sin = Store.data.asociados.filter(a => !r.talonarios[a.id]).sort((a, b) => (b.activo - a.activo) || a.nombre.localeCompare(b.nombre, "es"));
+    if (nuevo && !sin.length) return LO.toast("Todos los asociados ya tienen talonario en esta rifa");
+    const ult = R.ultimo(r), cuota = r.porAsociado || 20;
+    const t = nuevo ? { desde: ult + 1, hasta: ult + cuota } : r.talonarios[aid];
+    const a = nuevo ? null : Store.asociado(aid);
+    const vendidos = nuevo ? [] : R.vendidosEn(r, t.desde, t.hasta);
+    const leer = m => ({ id: nuevo ? m.querySelector("[name=aid]").value : aid, d: Math.round(+m.querySelector("[name=desde]").value), h: Math.round(+m.querySelector("[name=hasta]").value) });
+    const problemas = ({ id, d, h }) => {
+      if (!id || !Store.asociado(id)) return ["Elige al asociado."];
+      if (!(d >= 1) || !(h >= d)) return ["El número final debe ser igual o mayor que el inicial."];
+      if (h - d + 1 > 2000) return ["Un talonario puede tener como máximo 2000 números."];
+      const out = [];
+      const ch = R.choques(r, d, h, id);
+      if (ch.length) out.push(`Se cruza con ${ch.join(", ")}.`);
+      const fuera = vendidos.filter(n => n < d || n > h);
+      if (fuera.length) out.push(`Quedarían fuera números ya vendidos: ${fuera.map(n => R.fmt(r, n)).join(", ")}. Libéralos primero o amplía el rango.`);
+      const ajenos = R.vendidosEn(r, d, h).filter(n => !vendidos.includes(n) && !R.vendedor(r, n) && !R.esWeb(r, n));
+      if (ajenos.length) out.push(`Los números ${ajenos.map(n => R.fmt(r, n)).join(", ")} ya tienen una venta sin vendedor.`);
+      return out;
+    };
+    const res = await LO.modal({
+      titulo: nuevo ? "Asignar talonario" : `Numeración de ${esc(U.nombreCorto(a ? a.nombre : "asociado"))}`,
+      html: `<form class="form-grid" onsubmit="return false">
+          ${nuevo ? `<label class="campo col-2"><span>Asociado</span><select class="select" name="aid">${sin.map(x => `<option value="${x.id}">${esc(x.nombre)}${x.activo ? "" : " · inactivo"}</option>`).join("")}</select></label>` : ""}
+          <label class="campo"><span>Desde el número</span><input type="number" name="desde" min="1" step="1" inputmode="numeric" value="${t.desde}"></label>
+          <label class="campo"><span>Hasta el número</span><input type="number" name="hasta" min="1" step="1" inputmode="numeric" value="${t.hasta}"></label>
+          <div class="col-2 tal-info" data-info></div>
+          ${!nuevo && vendidos.length ? `<p class="mini col-2">${ico("ticket")} Tiene ${vendidos.length} ${vendidos.length === 1 ? "número vendido" : "números vendidos"}; deben quedar dentro del nuevo rango.</p>` : ""}
+        </form>`,
+      alAbrir: m => {
+        const info = () => {
+          const v = leer(m), p = problemas(v);
+          m.querySelector("[data-info]").innerHTML = p.length
+            ? p.map(x => `<p class="tal-mal">${ico("alert")}<span>${esc(x)}</span></p>`).join("")
+            : `<p class="tal-bien">${ico("check")}<span><b>${v.h - v.d + 1} números</b>: del ${R.fmt(r, v.d)} al ${R.fmt(r, v.h)}.</span></p>`;
+        };
+        m.addEventListener("input", info); m.addEventListener("change", info); info();
+      },
+      acciones: [{ t: "Cancelar", v: null, clase: "btn-suave" },
+        ...(nuevo ? [] : [{ t: "Quitar", clase: "btn-rojo-suave", v: () => "quitar" }]),
+        { t: nuevo ? "Asignar" : "Guardar",
+          antes: m => { const p = problemas(leer(m)); if (p.length) { LO.toast(p[0], "error"); return false; } },
+          v: m => leer(m) }]
+    });
+    if (!res) return;
+    if (res === "quitar") {
+      if (vendidos.length) return LO.toast(`No se puede quitar: tiene ${vendidos.length} ${vendidos.length === 1 ? "número vendido" : "números vendidos"}. Libéralos primero.`, "error");
+      if (!(await LO.confirmar("Quitar talonario", `${esc(a ? a.nombre : "El asociado")} dejará de tener los números ${R.fmt(r, t.desde)} al ${R.fmt(r, t.hasta)} en "${esc(r.titulo)}".`, "Quitar"))) return;
+      delete r.talonarios[aid];
+      Store.registrar(`Quitó el talonario de ${a ? a.nombre : aid} en "${r.titulo}"`);
+      Store.guardar(); LO.toast("Talonario quitado");
+      if (location.hash.startsWith("#/panel/talonario/")) LO.ir(`#/panel/rifas/${r.id}`);
+      return;
+    }
+    const quien = Store.asociado(res.id);
+    r.talonarios[res.id] = { desde: res.d, hasta: res.h };
+    Store.registrar(`${nuevo ? "Asignó" : "Cambió"} el talonario de ${quien ? quien.nombre : res.id} en "${r.titulo}": ${R.fmt(r, res.d)} al ${R.fmt(r, res.h)}`);
+    Store.guardar();
+    LO.toast(nuevo ? "Talonario asignado" : "Numeración actualizada");
+  }
+
   async function rendir(r, fila) {
     if (!fila.C) return LO.toast(`${U.primerNombre(fila.a.nombre)} no tiene dinero cobrado por rendir`, "error");
     const ok = await LO.confirmar("Registrar rendición al tesorero", `${esc(fila.a.nombre)} entrega <b>${U.soles(fila.porRendir)}</b> por ${fila.C} número${fila.C > 1 ? "s" : ""} cobrado${fila.C > 1 ? "s" : ""}. Quedarán como rendidos (norma 11: el tesorero custodia el dinero).`, "Registrar rendición", "btn-verde");
@@ -138,9 +217,10 @@
   }
 
   /* ---------------- vista principal ---------------- */
-  let seleccion = null;
+  let seleccion = null, paramVisto = null;
   LO.vistas.rifas = (cont, param) => {
-    if (param) seleccion = param; // #/panel/rifas/{id} abre esa rifa
+    if (param && param !== paramVisto) seleccion = param; // #/panel/rifas/{id} abre esa rifa (una vez: luego manda el selector)
+    paramVisto = param;
     const admin = Auth.esAdmin();
     const lista = R.lista();
     if (!admin) return vistaAsociado(cont);
@@ -161,6 +241,8 @@
     const s = R.resumen(r);
     const filas = R.porAsociado(r);
     const sinTalonario = Store.activos().filter(a => !r.talonarios[a.id]).length;
+    const sinNinguno = Store.data.asociados.some(a => !r.talonarios[a.id]);
+    const tabla = filas.slice().sort((x, y) => x.t.desde - y.t.desde); // en orden de numeración
     cont.innerHTML = `
       <div class="vista-cab">
         <div><p class="ceja">Recaudación</p><h1>Rifas</h1></div>
@@ -197,26 +279,29 @@
       <section class="tarjeta">
         <header class="tarjeta-cab"><h2>${ico("ticket")} Talonarios por asociado</h2>
           <div class="acciones-cab">
-            ${sinTalonario ? `<button class="btn btn-suave btn-sm" data-asignar>${ico("plus")}<span>Entregar a ${sinTalonario} sin talonario</span></button>` : ""}
+            ${!r.sorteo && sinNinguno ? `<button class="btn btn-suave btn-sm" data-tal-asignar>${ico("edit")}<span>Asignar talonario</span></button>` : ""}
+            ${!r.sorteo && sinTalonario ? `<button class="btn btn-suave btn-sm" data-asignar>${ico("plus")}<span>Entregar a ${sinTalonario} sin talonario</span></button>` : ""}
             <button class="btn btn-suave btn-sm" data-csv>${ico("download")}<span>Exportar a Excel</span></button>
           </div></header>
         <div class="tabla-scroll"><table class="tabla">
           <thead><tr><th>Asociado</th><th>Números</th><th>Avance</th><th class="num">Por cobrar</th><th class="num">Por rendir</th><th class="num">Rendido</th><th></th></tr></thead>
-          <tbody>${filas.map(f => `<tr>
+          <tbody>${tabla.length ? "" : `<tr><td colspan="7" class="tal-vacio">${ico("ticket")} Esta rifa aún no tiene talonarios. Usa "Asignar talonario" para fijar la numeración de cada asociado, o "Entregar" para repartir a todos los activos de una vez.</td></tr>`}${tabla.map(f => `<tr>
             <td><a class="celda-nombre" href="#/panel/talonario/${r.id}.${f.id}"><span class="avatar xs">${U.iniciales(f.a.nombre)}</span>${esc(U.nombreCorto(f.a.nombre))}</a></td>
             <td class="mono">${R.fmt(r, f.t.desde)}–${R.fmt(r, f.t.hasta)}</td>
             <td><div class="avance"><span class="barra apilada"><i class="b-ok" style="width:${100 * f.R / f.asignados}%"></i><i class="b-info" style="width:${100 * f.C / f.asignados}%"></i><i class="b-warn" style="width:${100 * f.V / f.asignados}%"></i></span><b>${f.vendidos}/${f.asignados}</b></div></td>
             <td class="num">${f.porCobrar ? U.soles(f.porCobrar) : "—"}</td>
             <td class="num">${f.porRendir ? `<b class="txt-info">${U.soles(f.porRendir)}</b>` : "—"}</td>
             <td class="num">${f.rendido ? U.soles(f.rendido) : "—"}</td>
-            <td class="acciones-fila"><a class="btn btn-suave btn-sm" href="#/panel/talonario/${r.id}.${f.id}">${ico("ticket")}<span>Talonario</span></a>${f.C ? `<button class="btn btn-verde btn-sm" data-rendir="${f.id}">${ico("check")}<span>Rendición</span></button>` : ""}</td>
+            <td class="acciones-fila">${r.sorteo ? "" : `<button class="btn-icono" data-tal-editar="${f.id}" title="Cambiar la numeración" aria-label="Cambiar la numeración de ${esc(U.nombreCorto(f.a.nombre))}">${ico("edit")}</button>`}<a class="btn btn-suave btn-sm" href="#/panel/talonario/${r.id}.${f.id}">${ico("ticket")}<span>Talonario</span></a>${f.C ? `<button class="btn btn-verde btn-sm" data-rendir="${f.id}">${ico("check")}<span>Rendición</span></button>` : ""}</td>
           </tr>`).join("")}</tbody></table></div>
         <div class="leyenda"><span><i class="punto e-ok"></i>Rendido al tesorero</span><span><i class="punto e-info"></i>Cobrado, por rendir</span><span><i class="punto e-warn"></i>Vendido, por cobrar</span></div>
       </section>`;
     cont.onclick = e => {
       if (LO.VentaWeb && LO.VentaWeb.click(e, r)) return;
-      const b = e.target.closest("[data-nueva],[data-editar],[data-rendir],[data-asignar],[data-csv]");
+      const b = e.target.closest("[data-nueva],[data-editar],[data-rendir],[data-asignar],[data-csv],[data-tal-asignar],[data-tal-editar]");
       if (!b) return;
+      if (b.dataset.talAsignar !== undefined) return editarTalonario(r, null);
+      if (b.dataset.talEditar) return editarTalonario(r, b.dataset.talEditar);
       if (b.dataset.nueva !== undefined) return editarRifa();
       if (b.dataset.editar !== undefined) return editarRifa(r);
       if (b.dataset.asignar !== undefined) return asignarTalonario(r);
@@ -235,14 +320,12 @@
   /* ---------------- vista del asociado ---------------- */
   function vistaAsociado(cont) {
     const yo = Store.asociado(Auth.usuario().asociadoId);
+    const mias = yo ? R.deAsociado(yo.id) : [];
+    if (yo && mias.length) return LO.vistas.talonario(cont, `${mias[0].id}.${yo.id}`);
     const r = R.activa();
-    if (!yo || !r || !r.talonarios[yo.id]) {
-      cont.innerHTML = `<div class="vista-cab"><div><p class="ceja">Recaudación</p><h1>Mis rifas</h1></div></div>
-        <section class="tarjeta vacio-grande"><div class="ticket-ilustracion">${ico("ticket")}</div><h2>${r ? "Aún no tienes talonario" : "No hay rifas activas"}</h2><p>${r ? "Pídele a la Junta que te entregue tu talonario de esta rifa." : "Cuando la Junta abra la rifa del mes, aquí verás tus números."}</p></section>
-        ${r ? `<section class="tarjeta">${R.htmlCampus()}</section>` : ""}`;
-      return;
-    }
-    LO.vistas.talonario(cont, `${r.id}.${yo.id}`);
+    cont.innerHTML = `<div class="vista-cab"><div><p class="ceja">Recaudación</p><h1>Mis rifas</h1></div></div>
+      <section class="tarjeta vacio-grande"><div class="ticket-ilustracion">${ico("ticket")}</div><h2>${!yo ? "Tu cuenta no está vinculada a un asociado" : r ? "Aún no tienes talonario" : "No hay rifas activas"}</h2><p>${!yo ? "Pídele al administrador que vincule tu cuenta con tu nombre en la lista de asociados." : r ? "Pídele a la Junta que te asigne tu numeración en la rifa." : "Cuando la Junta abra una rifa, aquí verás tus números."}</p></section>
+      ${r ? `<section class="tarjeta">${R.htmlCampus()}</section>` : ""}`;
   }
 
   /* ---------------- talonario ---------------- */
@@ -258,12 +341,14 @@
     const fila = R.porAsociado(r).find(f => f.id === aid);
     const rank = R.porAsociado(r).findIndex(f => f.id === aid) + 1;
     const nums = []; for (let n = t.desde; n <= t.hasta; n++) nums.push(n);
+    const misRifas = !admin && aid === yo ? R.deAsociado(aid) : []; // un asociado con talonario en varias rifas elige cuál ver
+    cont.onchange = e => { if (e.target.matches("[data-mis-rifas]")) LO.ir(`#/panel/talonario/${e.target.value}.${aid}`); };
     cont.innerHTML = `
       <div class="vista-cab">
-        <div>${admin ? `<a class="volver" href="#/panel/rifas">${ico("chevL")} Rifas</a>` : `<p class="ceja">${esc(r.titulo)}</p>`}
+        <div>${admin ? `<a class="volver" href="#/panel/rifas/${r.id}">${ico("chevL")} Rifas</a>` : misRifas.length > 1 ? `<select class="select sel-mis-rifas" data-mis-rifas aria-label="Elegir rifa">${misRifas.map(x => `<option value="${x.id}" ${x.id === r.id ? "selected" : ""}>${esc(x.titulo)}${x.sorteo ? " · sorteada" : ""}</option>`).join("")}</select>` : `<p class="ceja">${esc(r.titulo)}</p>`}
           <h1>${aid === yo ? "Mi talonario" : "Talonario de " + esc(U.nombreCorto(a.nombre))}</h1>
           <p class="sub">Números ${R.fmt(r, t.desde)} al ${R.fmt(r, t.hasta)} · ${U.soles(r.precio)} cada uno · sorteo ${U.fechaLarga(r.fechaSorteo)}</p></div>
-        <div class="acciones-cab"><button class="btn btn-suave" data-compartir>${ico("msg")}<span>Copiar avance para WhatsApp</span></button></div>
+        <div class="acciones-cab">${admin && !r.sorteo ? `<button class="btn btn-suave" data-tal-editar>${ico("edit")}<span>Cambiar numeración</span></button>` : ""}<button class="btn btn-suave" data-compartir>${ico("msg")}<span>Copiar avance para WhatsApp</span></button></div>
       </div>
       <div class="kpis">
         <div class="kpi"><span>Vendidos</span><b>${fila.vendidos}<small> / ${fila.asignados}</small></b><small>${fila.pct}% de la cuota · puesto ${rank}</small></div>
@@ -278,6 +363,7 @@
       </section>`;
 
     cont.onclick = async e => {
+      if (e.target.closest("[data-tal-editar]")) return editarTalonario(r, aid);
       if (e.target.closest("[data-compartir]")) {
         const txt = `*${r.titulo}* · La Oficina FC\n${a.nombre}: ${fila.vendidos} de ${fila.asignados} números vendidos (${fila.pct}%).\nPremios: ${r.premios.map((p, i) => `${i + 1}° ${p.nombre}`).join(", ")}.\nSorteo: ${U.fechaLarga(r.fechaSorteo)}. Número a ${U.soles(r.precio)}. ¡Pídeme el tuyo!`;
         if (await U.copiar(txt)) LO.toast("Texto copiado: pégalo en WhatsApp");

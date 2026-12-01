@@ -233,8 +233,9 @@
         </div>`;
     } else {
       const yo = Store.asociado(u.asociadoId);
+      const miRifa = (yo && LO.Rifa.deAsociado(yo.id)[0]) || rifa; // la rifa donde tiene talonario
       const r = yo ? LO.Asis.resumen(yo, js) : null;
-      const fila = yo && rifa && rifa.talonarios[yo.id] ? LO.Rifa.porAsociado(rifa).find(f => f.id === yo.id) : null;
+      const fila = yo && miRifa && miRifa.talonarios[yo.id] ? LO.Rifa.porAsociado(miRifa).find(f => f.id === yo.id) : null;
       const c = yo && LO.Asis.cumpleInfo(yo);
       cont.innerHTML = `${cab}
         <div class="rejilla-inicio">${tarjetaJornada}
@@ -243,9 +244,9 @@
             <a class="btn btn-suave btn-sm" href="#/panel/asistencia">Ver mi detalle</a></section>
         </div>
         <div class="rejilla-2">
-          <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("ticket")} ${rifa ? esc(rifa.titulo) : "Rifas"}</h2></header>
+          <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("ticket")} ${miRifa ? esc(miRifa.titulo) : "Rifas"}</h2></header>
             ${fila ? `<div class="mi-rifa"><div class="avance grande"><span class="barra apilada"><i class="b-ok" style="width:${100 * fila.R / fila.asignados}%"></i><i class="b-info" style="width:${100 * fila.C / fila.asignados}%"></i><i class="b-warn" style="width:${100 * fila.V / fila.asignados}%"></i></span><b>${fila.vendidos}/${fila.asignados}</b></div>
-              <p class="mini">${fila.porRendir ? `Tienes <b>${U.soles(fila.porRendir)}</b> por rendir al tesorero.` : "Estás al día con el tesorero."} Sorteo: ${U.fechaLarga(rifa.fechaSorteo)}.</p>
+              <p class="mini">${fila.porRendir ? `Tienes <b>${U.soles(fila.porRendir)}</b> por rendir al tesorero.` : "Estás al día con el tesorero."} Sorteo: ${U.fechaLarga(miRifa.fechaSorteo)}.</p>
               <a class="btn btn-rojo" href="#/panel/rifas">${ico("ticket")}<span>Abrir mi talonario</span></a></div>` : `<p class="mini">Cuando la Junta te entregue un talonario, aquí verás tu avance.</p>`}
           </section>
           <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("alert")} Mis avisos</h2></header>
