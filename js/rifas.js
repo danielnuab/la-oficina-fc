@@ -296,14 +296,24 @@
           <div class="seg-rifa">${opciones.map(([k, t]) => `<label><input type="radio" name="s" value="${k}" ${(x.s || (x.comprador ? "V" : "")) === k || (!x.s && !k && !x.comprador) ? "checked" : ""}><span class="${k ? "e-" + EST[k].c : ""}">${t}</span></label>`).join("")}</div>
           ${!admin && x.s === "R" ? `<p class="mini">Este número ya fue rendido al tesorero; solo un administrador puede cambiarlo.</p>` : ""}`,
         alAbrir: m => { const inp = m.querySelector("[name=comprador]"); inp.addEventListener("input", () => { if (inp.value.trim() && m.querySelector("input[name=s]:checked").value === "") m.querySelector("input[name=s][value=V]").checked = true; }); },
-        acciones: [{ t: "Cancelar", v: null, clase: "btn-suave" }, { t: "Guardar", v: m => ({ s: m.querySelector("input[name=s]:checked").value, comprador: m.querySelector("[name=comprador]").value.trim(), cel: m.querySelector("[name=cel]").value.trim() }) }]
+        acciones: [{ t: "Cancelar", v: null, clase: "btn-suave" },
+          // guarda lo escrito y muestra el ticket de venta (imagen para descargar o compartir)
+          { t: `${ico("ticket")}<span>Ticket</span>`, clase: "btn-suave",
+            antes: m => { if (!m.querySelector("input[name=s]:checked").value) { LO.toast("Marca el número como vendido para generar su ticket", "error"); return false; } },
+            v: m => ({ s: m.querySelector("input[name=s]:checked").value, comprador: m.querySelector("[name=comprador]").value.trim(), cel: m.querySelector("[name=cel]").value.trim(), ticket: true }) },
+          { t: "Guardar", v: m => ({ s: m.querySelector("input[name=s]:checked").value, comprador: m.querySelector("[name=comprador]").value.trim(), cel: m.querySelector("[name=cel]").value.trim() }) }]
       });
       if (!res) return;
-      if (!admin && x.s === "R") return LO.toast("Solo un administrador puede modificar un número rendido", "error");
-      if (!res.s) delete r.numeros[n];
-      else r.numeros[n] = { s: res.s, comprador: res.comprador || "Sin nombre", cel: res.cel, f: x.f || U.hoy() };
-      Store.registrar(`Número ${R.fmt(r, n)} de ${a.nombre}: ${res.s ? EST[res.s].t : "liberado"}`);
-      Store.guardar();
+      const verTicket = () => { if (res.ticket && res.s && LO.Ticket) LO.Ticket.ver(r, n); };
+      if (!admin && x.s === "R") { if (res.ticket) return verTicket(); return LO.toast("Solo un administrador puede modificar un número rendido", "error"); }
+      const nuevo = res.s ? { s: res.s, comprador: res.comprador || "Sin nombre", cel: res.cel, f: x.f || U.hoy() } : null;
+      const cambio = JSON.stringify(nuevo) !== JSON.stringify(r.numeros[n] ? { s: x.s, comprador: x.comprador, cel: x.cel, f: x.f } : null);
+      if (cambio) {
+        if (!nuevo) delete r.numeros[n]; else r.numeros[n] = nuevo;
+        Store.registrar(`Número ${R.fmt(r, n)} de ${a.nombre}: ${res.s ? EST[res.s].t : "liberado"}`);
+        Store.guardar();
+      }
+      verTicket();
     };
   };
 

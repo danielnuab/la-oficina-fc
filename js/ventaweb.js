@@ -235,9 +235,10 @@
     const fmt = (s.numeros || []).map(n => R.fmt(r, n));
     await LO.modal({
       titulo: recien ? "Pago validado" : "Números asignados",
-      html: `<div class="vw-asignados"><span>${esc(s.nombre)}</span><div>${fmt.map(n => `<b class="mono">${n}</b>`).join("")}</div></div>
+      html: `<div class="vw-asignados"><span>${esc(s.nombre)}</span><div>${(s.numeros || []).map((n, i) => `<button type="button" class="mono" data-tk-n="${n}" title="Ver el ticket N.° ${fmt[i]}">${fmt[i]}</button>`).join("")}</div><small>Toca un número para ver o descargar su ticket</small></div>
         <p class="texto-modal">Su ticket ya figura como validado en la página del sorteo. Envíale sus números por WhatsApp:</p>
         <a class="btn btn-verde btn-bloque" href="${wa(s.cel, mensajeValidado(r, s))}" target="_blank" rel="noopener">${ico("whatsapp")}<span>Enviar a ${esc(U.primerNombre(s.nombre))} por WhatsApp</span></a>`,
+      alAbrir: m => m.addEventListener("click", e => { const b = e.target.closest("[data-tk-n]"); if (b && LO.Ticket) LO.Ticket.ver(r, +b.dataset.tkN); }),
       acciones: [{ t: "Listo", v: true }]
     });
   }

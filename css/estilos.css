@@ -1288,7 +1288,17 @@ body.sin-senal .chip-sin-senal { display: inline-flex; align-items: center; gap:
 .vw-asignados { text-align: center; padding: 16px; margin-bottom: 14px; border-radius: 16px; background: rgba(47, 191, 113, .08); border: 1px dashed rgba(47, 191, 113, .4); }
 .vw-asignados > span { display: block; font-weight: 700; margin-bottom: 10px; }
 .vw-asignados div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.vw-asignados b { padding: 6px 12px; border-radius: 10px; background: var(--carta-2); border: 1px solid var(--linea-2); font-size: 1.3rem; }
+.vw-asignados div button { padding: 6px 12px; border-radius: 10px; background: var(--carta-2); border: 1px solid var(--linea-2); font-size: 1.3rem; font-weight: 700; transition: border-color .2s, background .2s; }
+.vw-asignados div button:hover { border-color: var(--rojo); background: var(--rojo-suave); }
+.vw-asignados small { display: block; margin-top: 10px; color: var(--gris); font-size: .8rem; }
+/* ticket de venta: vista previa */
+.tk-prev { position: relative; display: grid; place-items: center; min-height: 160px; border-radius: 14px; overflow: hidden; background: #0b0b0d; }
+.tk-prev img { width: 100%; height: auto; display: block; }
+.tk-prev .giro { position: absolute; }
+.tk-prev:not(.cargando) .giro { display: none; }
+.tk-prev.cargando img { visibility: hidden; }
+.tk-acciones { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 8px; }
+.tk-acciones .btn { flex: 1 1 180px; }
 @media (max-width: 640px) {
   .vw-sol { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .vw-cod { flex-direction: row; gap: 10px; align-items: baseline; }
