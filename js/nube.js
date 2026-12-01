@@ -47,7 +47,7 @@ const normalUsuario = u => U.normal(u).replace(/\s+/g, "");
 /* ---------------- estado ---------------- */
 const N = LO.Nube = { listo: false, perfil: null, usuarioFb: null, enLinea: navigator.onLine };
 const espejo = new Map();        // ruta → contenido canónico de lo último sabido en la nube
-const partes = { datos: null, privado: null, jornadas: new Map(), rifas: new Map(), ventas: new Map(), perfiles: new Map(), bitacora: [] };
+const partes = { datos: null, privado: null, jornadas: new Map(), rifas: new Map(), ventas: new Map(), perfiles: new Map(), solicitudes: new Map(), bitacora: [] };
 let escuchas = [], pendientesBitacora = [], avisar = null;
 
 const esAdmin = () => !!N.perfil && N.perfil.rol === "admin";
@@ -73,11 +73,21 @@ function construirDocs(d) {
     const porDueno = {};
     Object.entries(numeros || {}).forEach(([n, x]) => {
       const dueno = Object.entries(r.talonarios || {}).find(([, t]) => +n >= t.desde && +n <= t.hasta);
-      const k = dueno ? dueno[0] : "_sin";
+      const web = r.web && +n >= r.web.desde && +n <= r.web.hasta;
+      const k = dueno ? dueno[0] : web ? "_web" : "_sin";
       (porDueno[k] ||= {})[n] = x;
     });
-    Object.entries(porDueno).forEach(([k, nums]) => docs.set(`ventas/${r.id}__${k}`, limpio({ rifa: r.id, asociado: k === "_sin" ? null : k, numeros: nums })));
+    Object.entries(porDueno).forEach(([k, nums]) => docs.set(`ventas/${r.id}__${k}`, limpio({ rifa: r.id, asociado: k.startsWith("_") ? null : k, numeros: nums })));
   });
+  // la rifa que se vende en la página del sorteo: precio, premios y cuántos números web quedan
+  const rw = (d.rifas || []).find(r => r.web && r.web.activa && !r.sorteo);
+  if (rw) {
+    let libres = 0;
+    for (let n = rw.web.desde; n <= rw.web.hasta; n++) if (!(rw.numeros || {})[n]) libres++;
+    const enRevision = (d.solicitudes || []).filter(s => s.rifa === rw.id && s.estado === "pendiente").reduce((t, s) => t + (+s.cantidad || 0), 0);
+    docs.set("publico/sorteo", limpio({ activa: true, rifa: rw.id, titulo: rw.titulo, precio: rw.precio, fechaSorteo: rw.fechaSorteo,
+      premios: (rw.premios || []).map(p => p.nombre), bloque: rw.web.hasta - rw.web.desde + 1, libres, disponibles: Math.max(0, libres - enRevision) }));
+  } else docs.set("publico/sorteo", { activa: false });
   return docs;
 }
 function puedeEscribir(ruta) {
@@ -101,6 +111,11 @@ function aplicarParte(ruta, data) {
   else if (ruta === "club/privado") partes.privado = data;
   else if (col === "jornadas" || col === "rifas" || col === "ventas") { if (data) partes[col].set(id, { ...data, id: data.id || id }); else partes[col].delete(id); }
   else if (col === "perfiles") { if (data) partes.perfiles.set(id, mapearPerfil(id, data)); else partes.perfiles.delete(id); }
+  else if (col === "solicitudes") {
+    if (!data) { partes.solicitudes.delete(id); return; }
+    const f = data.creado && data.creado.toDate ? data.creado.toDate().toISOString() : (data.creado || new Date().toISOString());
+    partes.solicitudes.set(id, { ...data, id, creado: f });
+  }
 }
 async function subir() {
   clearTimeout(subiendo); subiendo = null;
@@ -146,6 +161,7 @@ function ensamblar() {
   }).sort((a, b) => String(a.creado || a.mes || "").localeCompare(String(b.creado || b.mes || "")));
   d.usuarios = [...partes.perfiles.values()];
   d.bitacora = partes.bitacora;
+  d.solicitudes = [...partes.solicitudes.values()].sort((a, b) => b.creado.localeCompare(a.creado));
 }
 function programarAviso() {
   if (avisar) return;
@@ -194,13 +210,21 @@ function escuchar() {
     escuchas.push(onSnapshot(query(collection(db, "bitacora"), orderBy("f", "desc"), limit(60)), s => {
       partes.bitacora = s.docs.map(x => x.data()); programarAviso(); lista();
     }, () => lista()));
+    // solicitudes de la página del sorteo (sin la captura: esa se lee al validar)
+    const listaSol = primera();
+    escuchas.push(onSnapshot(query(collection(db, "solicitudes"), orderBy("creado", "desc"), limit(300)), s => {
+      let cambio = false;
+      s.docChanges().forEach(ch => { if (recibir("solicitudes/" + ch.doc.id, ch.type === "removed" ? null : ch.doc.data({ serverTimestamps: "estimate" }))) cambio = true; });
+      if (cambio) { programarAviso(); if (N.listo) N.guardar(); } // republica cuántos números web quedan
+      listaSol();
+    }, err => { console.warn("solicitudes", err.code); listaSol(); }));
   } else partes.perfiles.set(N.perfil.id, N.perfil);
   return Promise.all(esperas);
 }
 function dejarDeEscuchar() { escuchas.forEach(f => f()); escuchas = []; }
 function reiniciarEstado() {
   dejarDeEscuchar(); espejo.clear(); pendientesBitacora = [];
-  partes.datos = partes.privado = null; ["jornadas", "rifas", "ventas", "perfiles"].forEach(k => partes[k].clear()); partes.bitacora = [];
+  partes.datos = partes.privado = null; ["jornadas", "rifas", "ventas", "perfiles", "solicitudes"].forEach(k => partes[k].clear()); partes.bitacora = [];
   Store.data = LO.vacio();
 }
 
@@ -352,6 +376,12 @@ N.importarLocal = d => {
 N.fotoLeer = async jid => { const s = await getDoc(doc(db, "fotos", jid)); return s.exists() ? s.data() : null; };
 N.fotoGuardar = (jid, datos) => setDoc(doc(db, "fotos", jid), datos);
 N.fotoBorrar = jid => deleteDoc(doc(db, "fotos", jid));
+
+/* ---------- venta por la página del sorteo ---------- */
+N.comprobante = async id => { const s = await getDoc(doc(db, "comprobantes", id)); return s.exists() ? s.data().img : null; };
+// marca la solicitud como validada/rechazada y deja su ticket público (lo que ve el comprador con su enlace)
+N.resolverSolicitud = (id, cambios, ticket) => { const lote = writeBatch(db); lote.update(doc(db, "solicitudes", id), cambios); lote.set(doc(db, "tickets", id), ticket); return lote.commit(); };
+N.borrarSolicitud = id => { const lote = writeBatch(db); ["solicitudes", "comprobantes", "tickets"].forEach(c => lote.delete(doc(db, c, id))); return lote.commit(); };
 
 /* ---------- conexión ---------- */
 addEventListener("online", () => { N.enLinea = true; document.body.classList.remove("sin-senal"); });

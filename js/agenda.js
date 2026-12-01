@@ -132,11 +132,12 @@
   const valor = v => v == null ? null : "stringValue" in v ? v.stringValue : "integerValue" in v ? +v.integerValue : "doubleValue" in v ? v.doubleValue
     : "booleanValue" in v ? v.booleanValue : "mapValue" in v ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, valor(x)]))
     : "arrayValue" in v ? (v.arrayValue.values || []).map(valor) : null;
-  // lee un documento de publico/ sin sesión; null si no existe o no hay red
-  G.leerPublico = async id => {
+  // lee un documento de lectura libre (publico/…, tickets/…) sin sesión; null si no existe o no hay red
+  G.leerPublico = id => G.leerDoc("publico/" + id);
+  G.leerDoc = async ruta => {
     try {
       const f = LO.FIREBASE;
-      const r = await fetch(`https://firestore.googleapis.com/v1/projects/${f.projectId}/databases/(default)/documents/publico/${id}?key=${f.apiKey}`, { cache: "no-store" });
+      const r = await fetch(`https://firestore.googleapis.com/v1/projects/${f.projectId}/databases/(default)/documents/${ruta}?key=${f.apiKey}`, { cache: "no-store" });
       if (!r.ok) return null;
       const j = await r.json();
       return Object.fromEntries(Object.entries(j.fields || {}).map(([k, x]) => [k, valor(x)]));

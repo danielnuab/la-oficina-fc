@@ -147,7 +147,7 @@
     const d = {
       v: VERSION, creado: new Date().toISOString(),
       club: { metaCampus: 100000, cuotaRifa: 20, precioRifa: 5 },
-      usuarios: [], asociados: semillaAsociados(), jornadas: [], rifas: [], bitacora: []
+      usuarios: [], asociados: semillaAsociados(), jornadas: [], rifas: [], bitacora: [], solicitudes: []
     };
     d.semillaVista = Object.fromEntries((LO.ASOCIADOS || []).map(x => [x.id, vistaDe(x)]));
     return d;
@@ -213,7 +213,7 @@
 
   /* ---------------- sesión (Firebase Authentication, en js/nube.js) ---------------- */
   // el módulo de la nube (y el SDK de Firebase) se descarga solo al entrar al panel
-  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=9", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
+  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=11", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
   const Auth = LO.Auth = {
     usuario() { return (LO.Nube && LO.Nube.perfil) || null; },
     esAdmin() { const u = this.usuario(); return !!u && u.rol === "admin"; },

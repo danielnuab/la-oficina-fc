@@ -1236,3 +1236,63 @@ body.sin-senal .chip-sin-senal { display: inline-flex; align-items: center; gap:
   .uni-pin em { font-size: .72rem; }
 }
 @media (prefers-reduced-motion: reduce) { .uni-pin::before { animation: none; } .uni-vitrina.rv .uni-pin { transform: none; transition: none; } }
+
+/* =========================================================
+   PANEL · VENTA POR LA PÁGINA DEL SORTEO
+   ========================================================= */
+.nav a[data-pend]::after, .tabbar a[data-pend]::after { content: attr(data-pend); position: absolute; display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--rojo); color: #fff; font-size: .68rem; font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px var(--negro); }
+.nav a[data-pend]::after { right: 12px; top: 50%; transform: translateY(-50%); }
+.tabbar a { position: relative; }
+.tabbar a[data-pend]::after { top: 2px; left: calc(50% + 6px); }
+.aviso-web { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 16px; border-radius: var(--radio); background: linear-gradient(120deg, rgba(224, 22, 31, .2), rgba(224, 22, 31, .06)); border: 1px solid rgba(224, 22, 31, .45); transition: border-color .2s, transform .2s var(--curva); }
+.aviso-web:hover { border-color: var(--rojo); transform: translateY(-1px); }
+.aviso-web > .ico:first-child { width: 26px; height: 26px; color: #ff8a8f; }
+.aviso-web span { flex: 1; display: flex; flex-direction: column; }
+.aviso-web small { color: var(--gris); font-size: .84rem; }
+.vw-intro { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.vw-intro p { flex: 1 1 340px; color: #cfc9c2; margin: 0; }
+.vw-kpis { margin-top: 4px; }
+.vw-kpis .kpi b.mono { font-size: 1.35rem; }
+.vw-rendir { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 14px; background: rgba(91, 156, 240, .08); border: 1px solid rgba(91, 156, 240, .3); }
+.vw-rendir p { display: flex; align-items: center; gap: 10px; margin: 0; font-size: .92rem; }
+.vw-rendir .ico { color: var(--info); }
+.vw-lista { display: grid; gap: 8px; }
+.vw-sol { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--carta); border: 1px solid var(--linea); border-left: 3px solid var(--gris-2); }
+.vw-sol.vw-warn { border-left-color: var(--warn); }
+.vw-sol.vw-ok { border-left-color: var(--ok); }
+.vw-sol.vw-bad { border-left-color: var(--bad); opacity: .8; }
+.vw-sol.vw-gris { opacity: .65; }
+.vw-cod { display: flex; flex-direction: column; }
+.vw-cod b { font-size: .95rem; letter-spacing: .04em; }
+.vw-cod small { color: var(--gris); font-size: .76rem; }
+.vw-info h4 { font-size: .98rem; margin-bottom: 3px; }
+.vw-info p { margin: 0; color: var(--gris); font-size: .84rem; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.vw-info p b { color: #fff; }
+.vw-info .ico { width: 14px; height: 14px; color: #4ade80; }
+.vw-acc { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.vw-chip { padding: 4px 10px; border-radius: 999px; font-size: .7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; background: rgba(255, 255, 255, .06); color: var(--gris); }
+.vw-chip.vw-ok { background: rgba(47, 191, 113, .16); color: #8ee4b3; }
+.vw-chip.vw-bad { background: rgba(240, 73, 73, .14); color: #ff9a9a; }
+.vw-hist { margin-top: 16px; }
+.vw-hist summary { cursor: pointer; font-weight: 700; color: var(--gris); padding: 8px 0; }
+.vw-hist .vw-lista { margin-top: 8px; }
+.vw-validar { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.vw-captura { display: grid; place-items: center; min-height: 260px; border-radius: 14px; background: #0f0f12; border: 1px solid var(--linea-2); overflow: hidden; }
+.vw-zoom { display: block; width: 100%; cursor: zoom-in; }
+.vw-zoom img { width: 100%; height: auto; max-height: 420px; object-fit: contain; }
+.vw-datos { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0 0 14px; font-size: .92rem; }
+.vw-datos dt { color: var(--gris); }
+.vw-datos dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.vw-aviso { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: rgba(242, 169, 59, .1); border: 1px solid rgba(242, 169, 59, .3); font-size: .88rem; }
+.vw-aviso .ico { color: var(--warn); margin-top: 2px; }
+.vw-asignados { text-align: center; padding: 16px; margin-bottom: 14px; border-radius: 16px; background: rgba(47, 191, 113, .08); border: 1px dashed rgba(47, 191, 113, .4); }
+.vw-asignados > span { display: block; font-weight: 700; margin-bottom: 10px; }
+.vw-asignados div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.vw-asignados b { padding: 6px 12px; border-radius: 10px; background: var(--carta-2); border: 1px solid var(--linea-2); font-size: 1.3rem; }
+@media (max-width: 640px) {
+  .vw-sol { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .vw-cod { flex-direction: row; gap: 10px; align-items: baseline; }
+  .vw-acc { justify-content: flex-start; }
+  .vw-validar { grid-template-columns: 1fr; }
+  .vw-captura { min-height: 180px; }
+}

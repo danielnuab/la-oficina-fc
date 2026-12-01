@@ -45,6 +45,44 @@ service cloud.firestore {
             && id == request.resource.data.rifa + "__" + miAsociado());
       allow delete: if esAdmin() || (esMiembro() && miAsociado() != null && resource.data.asociado == miAsociado());
     }
+    // ---- venta por la página del sorteo (laoficinafc.org.pe/sorteo) ----
+    // Cualquiera envía, en UN solo lote, su solicitud + la captura del Yape + su ticket "pendiente".
+    // Solo un administrador las lee y las resuelve (valida, rechaza o anula). El comprador consulta
+    // su ticket con el enlace (tickets/{id}: se lee uno por uno, no se pueden listar).
+    function sorteoWeb() { return get(/databases/$(database)/documents/publico/sorteo).data; }
+    match /solicitudes/{id} {
+      allow create: if request.resource.data.keys().hasOnly(["rifa", "nombre", "dni", "cel", "cantidad", "acepta", "estado", "creado"])
+        && request.resource.data.keys().hasAll(["rifa", "nombre", "dni", "cel", "cantidad", "acepta", "estado", "creado"])
+        && request.resource.data.estado == "pendiente"
+        && request.resource.data.acepta == true
+        && request.resource.data.creado == request.time
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 5 && request.resource.data.nombre.size() <= 80
+        && request.resource.data.dni is string && request.resource.data.dni.matches("[0-9A-Z]{8,12}")
+        && request.resource.data.cel is string && request.resource.data.cel.matches("9[0-9]{8}")
+        && request.resource.data.cantidad is int && request.resource.data.cantidad >= 1 && request.resource.data.cantidad <= 50
+        && sorteoWeb().activa == true && request.resource.data.rifa == sorteoWeb().rifa
+        && request.resource.data.cantidad <= sorteoWeb().disponibles
+        && existsAfter(/databases/$(database)/documents/comprobantes/$(id))
+        && existsAfter(/databases/$(database)/documents/tickets/$(id));
+      allow read, update, delete: if esAdmin();
+    }
+    match /comprobantes/{id} {
+      allow create: if request.resource.data.keys().hasOnly(["img"])
+        && request.resource.data.img is string && request.resource.data.img.size() < 600000
+        && request.resource.data.img.matches("data:image/jpeg;base64,[A-Za-z0-9+/=]+")
+        && existsAfter(/databases/$(database)/documents/solicitudes/$(id));
+      allow read, delete: if esAdmin();
+    }
+    match /tickets/{id} {
+      allow get: if true;
+      allow create: if esAdmin()
+        || (request.resource.data.keys().hasOnly(["estado", "titulo", "nombre"])
+            && request.resource.data.estado == "pendiente"
+            && request.resource.data.titulo is string && request.resource.data.titulo.size() <= 120
+            && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 40
+            && existsAfter(/databases/$(database)/documents/solicitudes/$(id)));
+      allow list, update, delete: if esAdmin();
+    }
     match /bitacora/{id} {
       allow read: if esAdmin();
       allow create: if esMiembro() && request.resource.data.uid == request.auth.uid;

@@ -170,6 +170,9 @@
     if (shell !== u.id + Store.modo || !U.$("#vista")) pintarShell(u);
     const navId = SECCION_NAV[seccion] || seccion;
     U.$$("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === navId));
+    // solicitudes de la página del sorteo por validar: globito en Rifas
+    const pend = u.rol === "admin" && LO.VentaWeb ? LO.VentaWeb.pendientes().length : 0;
+    U.$$('[data-nav="rifas"]').forEach(a => { if (pend) a.dataset.pend = pend > 9 ? "9+" : pend; else delete a.dataset.pend; });
     const vista = U.$("#vista");
     const cambio = seccion !== seccionActual || param !== paramActual;
     seccionActual = seccion; paramActual = param;
@@ -207,6 +210,7 @@
       const alertas = LO.Asis.alertas(ym);
       const cumples = asoc.map(a => ({ a, c: LO.Asis.cumpleInfo(a) })).filter(x => x.c && x.c.dias <= 45).sort((x, y) => x.c.dias - y.c.dias);
       cont.innerHTML = `${cab}
+        ${LO.VentaWeb ? LO.VentaWeb.avisoInicio() : ""}
         <div class="rejilla-inicio">
           ${tarjetaJornada}
           <div class="kpis kpis-3">

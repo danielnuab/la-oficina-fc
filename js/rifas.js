@@ -16,9 +16,13 @@
   R.lista = () => Store.data.rifas.slice().sort((a, b) => b.mes.localeCompare(a.mes) || b.creado.localeCompare(a.creado));
   R.activa = () => R.lista().find(r => r.estado === "abierta") || R.lista()[0] || null;
   R.vendedor = (r, n) => { const e = Object.entries(r.talonarios).find(([, t]) => n >= t.desde && n <= t.hasta); return e ? e[0] : null; };
-  R.digitos = r => String(Math.max(0, ...Object.values(r.talonarios).map(t => t.hasta))).length;
+  R.ultimo = r => Math.max(0, ...Object.values(r.talonarios).map(t => t.hasta), r.web ? r.web.hasta : 0);
+  R.digitos = r => String(R.ultimo(r)).length;
   R.fmt = (r, n) => String(n).padStart(Math.max(3, R.digitos(r)), "0");
-  R.totalNumeros = r => Object.values(r.talonarios).reduce((s, t) => s + (t.hasta - t.desde + 1), 0);
+  R.totalNumeros = r => Object.values(r.talonarios).reduce((s, t) => s + (t.hasta - t.desde + 1), 0) + (r.web ? r.web.hasta - r.web.desde + 1 : 0);
+  // números del bloque que se vende en la página del sorteo (no son de ningún talonario)
+  R.esWeb = (r, n) => !!r.web && n >= r.web.desde && n <= r.web.hasta;
+  R.nombreVendedor = (r, id, n, corto) => { const v = Store.asociado(id); return v ? (corto ? U.nombreCorto(v.nombre) : v.nombre) : R.esWeb(r, n) ? "Página web" : "—"; };
   R.resumen = r => {
     const c = { V: 0, C: 0, R: 0 };
     Object.values(r.numeros).forEach(x => c[x.s]++);
@@ -117,7 +121,7 @@
   async function asignarTalonario(r) {
     const sin = Store.activos().filter(a => !r.talonarios[a.id]);
     if (!sin.length) return LO.toast("Todos los asociados activos ya tienen talonario");
-    const max = Math.max(0, ...Object.values(r.talonarios).map(t => t.hasta));
+    const max = R.ultimo(r); // después del último talonario y del bloque web
     const ok = await LO.confirmar("Entregar talonarios", `Se entregarán ${r.porAsociado} números a ${sin.length} asociado${sin.length > 1 ? "s" : ""} sin talonario (${sin.map(a => U.nombreCorto(a.nombre)).join(", ")}), a partir del número ${R.fmt(r, max + 1)}.`, "Entregar");
     if (!ok) return;
     sin.forEach((a, i) => { r.talonarios[a.id] = { desde: max + i * r.porAsociado + 1, hasta: max + (i + 1) * r.porAsociado }; });
@@ -135,7 +139,8 @@
 
   /* ---------------- vista principal ---------------- */
   let seleccion = null;
-  LO.vistas.rifas = (cont) => {
+  LO.vistas.rifas = (cont, param) => {
+    if (param) seleccion = param; // #/panel/rifas/{id} abre esa rifa
     const admin = Auth.esAdmin();
     const lista = R.lista();
     if (!admin) return vistaAsociado(cont);
@@ -178,6 +183,7 @@
         </div>
         <div class="rh-anillo">${LO.Panel.anillo(s.total ? Math.round(100 * s.vendidos / s.total) : 0, `${s.vendidos}`, `de ${s.total} números`)}</div>
       </section>
+      ${LO.VentaWeb ? LO.VentaWeb.tarjeta(r) : ""}
       <div class="kpis">
         <div class="kpi"><span>Recaudado</span><b>${U.soles(s.recaudado)}</b><small>cobrado a los compradores</small></div>
         <div class="kpi kpi-ok"><span>En caja del tesorero</span><b>${U.soles(s.caja)}</b><small>${s.R} números rendidos</small></div>
@@ -208,6 +214,7 @@
         <div class="leyenda"><span><i class="punto e-ok"></i>Rendido al tesorero</span><span><i class="punto e-info"></i>Cobrado, por rendir</span><span><i class="punto e-warn"></i>Vendido, por cobrar</span></div>
       </section>`;
     cont.onclick = e => {
+      if (LO.VentaWeb && LO.VentaWeb.click(e, r)) return;
       const b = e.target.closest("[data-nueva],[data-editar],[data-rendir],[data-asignar],[data-csv]");
       if (!b) return;
       if (b.dataset.nueva !== undefined) return editarRifa();
@@ -217,6 +224,7 @@
       if (b.dataset.csv !== undefined) {
         const out = [["Número", "Asociado", "Estado", "Comprador", "Celular", "Fecha"]];
         Object.entries(r.talonarios).forEach(([id, t]) => { const a = Store.asociado(id); for (let n = t.desde; n <= t.hasta; n++) { const x = r.numeros[n]; out.push([R.fmt(r, n), a ? a.nombre : "", x ? EST[x.s].t : "Disponible", x ? x.comprador : "", x ? x.cel : "", x ? x.f : ""]); } });
+        if (r.web) for (let n = r.web.desde; n <= r.web.hasta; n++) { const x = r.numeros[n]; out.push([R.fmt(r, n), "Página web", x ? EST[x.s].t : "Disponible", x ? x.comprador : "", x ? x.cel : "", x ? x.f : ""]); }
         U.descargar(`${U.normal(r.titulo).replace(/\s+/g, "-")}.csv`, U.csv(out), "text/csv;charset=utf-8");
         LO.toast("Archivo de la rifa descargado");
       }
@@ -312,8 +320,8 @@
     const siguiente = () => orden.find(p => !resultados.some(z => z.premioId === p.id));
 
     const tarjetaGanador = z => {
-      const p = r.premios.find(q => q.id === z.premioId), v = Store.asociado(z.vendedorId);
-      return `<div class="ganador-card"><span class="lugar">${r.premios.indexOf(p) + 1}°</span><div><b>${esc(p ? p.nombre : "Premio")}</b><small>Número <strong>${R.fmt(r, z.n)}</strong> · ${esc(z.comprador)} · vendió ${esc(v ? U.nombreCorto(v.nombre) : "—")}</small></div></div>`;
+      const p = r.premios.find(q => q.id === z.premioId);
+      return `<div class="ganador-card"><span class="lugar">${r.premios.indexOf(p) + 1}°</span><div><b>${esc(p ? p.nombre : "Premio")}</b><small>Número <strong>${R.fmt(r, z.n)}</strong> · ${esc(z.comprador)} · vendió ${esc(R.nombreVendedor(r, z.vendedorId, z.n, true))}</small></div></div>`;
     };
     const pintar = () => {
       const p = siguiente();
@@ -381,9 +389,8 @@
       if (!siguiente()) r.estado = "cerrada";
       Store.registrar(`Sorteo ${r.titulo}: ${p.nombre} → número ${R.fmt(r, n)}`);
       Store.guardar(true);
-      const v = Store.asociado(z.vendedorId);
       const rev = cont.querySelector("#revelado");
-      rev.innerHTML = `<div class="revelado-in"><span>¡Ganador del ${r.premios.indexOf(p) + 1}° premio!</span><b>${esc(z.comprador)}</b><small>Número ${R.fmt(r, n)} · vendido por ${esc(v ? v.nombre : "—")}</small></div>`;
+      rev.innerHTML = `<div class="revelado-in"><span>¡Ganador del ${r.premios.indexOf(p) + 1}° premio!</span><b>${esc(z.comprador)}</b><small>Número ${R.fmt(r, n)} · vendido por ${esc(R.nombreVendedor(r, z.vendedorId, n))}</small></div>`;
       rev.scrollIntoView({ behavior: "smooth", block: "center" });
       LO.confeti();
       setTimeout(pintar, 4200);
@@ -410,7 +417,7 @@
         <p>En la ciudad de ${esc(LO.CLUB.ciudad)}, siendo las ${hora} horas del ${f.getDate()} de ${U.MESES[f.getMonth()]} de ${f.getFullYear()}, se realizó el sorteo de la "${esc(r.titulo)}", organizada por ${esc(LO.CLUB.nombre)} como parte de su estrategia de recaudación de fondos para el proyecto "Campus La Oficina".</p>
         <p>Participaron ${r.sorteo.soloCobrados ? "los números cobrados" : "todos los números vendidos"}: ${s.vendidos} de un total de ${s.total} números emitidos, a ${U.soles(r.precio)} cada uno. La selección se hizo con el generador de números aleatorios del panel del club, que asigna a cada número la misma probabilidad. Los premios se sortearon del último al primero, con el siguiente resultado:</p>
         <table class="acta-tabla"><thead><tr><th>Premio</th><th>Producto</th><th>Número</th><th>Ganador</th><th>Vendido por</th></tr></thead>
-          <tbody>${porPremio.map(({ p, i, z }) => `<tr><td>${i + 1}°</td><td>${esc(p.nombre)}</td><td class="mono">${z ? R.fmt(r, z.n) : "—"}</td><td>${z ? esc(z.comprador) : "No sorteado"}</td><td>${z ? esc((Store.asociado(z.vendedorId) || {}).nombre || "—") : "—"}</td></tr>`).join("")}</tbody></table>
+          <tbody>${porPremio.map(({ p, i, z }) => `<tr><td>${i + 1}°</td><td>${esc(p.nombre)}</td><td class="mono">${z ? R.fmt(r, z.n) : "—"}</td><td>${z ? esc(z.comprador) : "No sorteado"}</td><td>${z ? esc(R.nombreVendedor(r, z.vendedorId, z.n)) : "—"}</td></tr>`).join("")}</tbody></table>
         <p>Recaudación a la fecha del acta: ${U.soles(s.recaudado)} cobrados, de los cuales ${U.soles(s.caja)} se encuentran en custodia del tesorero y ${U.soles(s.porRendir)} están pendientes de rendición. Los números vendidos y no cobrados suman ${U.soles(s.porCobrar)}.</p>
         <p>Conforme a la norma deportiva 11, esta gestión queda documentada y transparentada ante los asociados. Firman en señal de conformidad:</p>
         <div class="firmas">${[["Presidente", firmante("Presidente")], ["Tesorero", firmante("Tesorero")], ["Director jurídico", firmante("Director jurídico")]].map(([c, n]) => `<div><span class="linea"></span><b>${esc(n || "................................")}</b><small>${c}</small></div>`).join("")}</div>

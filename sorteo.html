@@ -28,8 +28,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilos.css?v=10">
-  <link rel="stylesheet" href="css/sorteo.css?v=1">
+  <link rel="stylesheet" href="css/estilos.css?v=11">
+  <link rel="stylesheet" href="css/sorteo.css?v=2">
 </head>
 <body class="sp">
   <a class="saltar" href="#participar">Saltar al contenido</a>
@@ -42,6 +42,7 @@
       <a href="#pago">Pago</a>
       <a href="#en-vivo">En vivo</a>
       <a href="#soporte">Soporte</a>
+      <a href="#mis-tickets" id="nav-mis" hidden>Mis tickets</a>
     </nav>
     <a class="btn btn-sm sp-envivo" data-c="facebook" target="_blank" rel="noopener"><i class="sp-punto" aria-hidden="true"></i><span>En vivo</span></a>
     <button class="btn-icono menu-btn" id="menu-btn" aria-label="Abrir menú" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3 12h18M3 6h18M3 18h18"/></svg></button>
@@ -91,7 +92,7 @@
         <div class="cab-seccion sp-cab-centro rv">
           <p class="ceja">Método de pago</p>
           <h2 class="titulo">Paga con <span class="sp-yape-txt">Yape</span></h2>
-          <p class="bajada">Escanea el código desde tu app Yape. Luego completa tus datos y envía tu comprobante por WhatsApp para validar tu participación.</p>
+          <p class="bajada" id="sp-pago-bajada">Escanea el código desde tu app Yape. Luego completa tus datos y envía tu comprobante por WhatsApp para validar tu participación.</p>
         </div>
         <div class="sp-pago">
           <figure class="sp-yape rv">
@@ -108,31 +109,25 @@
             </details>
           </figure>
 
-          <form class="sp-form rv" id="sp-form" novalidate style="--d:120ms">
-            <div class="sp-form-cab">
-              <span class="sp-paso-n">03</span>
-              <div><h3>Envía tu comprobante</h3><p class="mini">Te respondemos por WhatsApp con tu número de ticket.</p></div>
-            </div>
-            <label class="sp-campo">
-              <span>Tu nombre completo</span>
-              <input name="nombre" autocomplete="name" placeholder="Nombres y apellidos" required minlength="5" maxlength="80">
-              <em class="sp-error" id="sp-err-nombre" hidden>Escribe tu nombre y apellido, así sabremos a quién va el ticket.</em>
-            </label>
-            <fieldset class="sp-campo">
-              <legend>¿Cuántos tickets?</legend>
-              <div class="sp-chips" id="sp-chips"></div>
-              <label class="sp-otra" id="sp-otra" hidden><span>Otra cantidad</span><input name="otra" type="number" inputmode="numeric" min="1" max="200" step="1" value="4"></label>
-            </fieldset>
-            <div class="sp-total" id="sp-total"></div>
-            <button class="btn btn-rojo btn-grande btn-bloque sp-enviar" type="submit"><i data-ico="whatsapp"></i><span>Enviar comprobante por WhatsApp</span></button>
-            <p class="sp-nota"><i data-ico="shield"></i><span>Se abrirá WhatsApp con tu mensaje listo. <b>Adjunta la captura de tu Yape</b> y envíalo. Esta página no guarda tus datos.</span></p>
-          </form>
+          <form class="sp-form rv" id="sp-form" novalidate style="--d:120ms"></form>
         </div>
       </div>
     </section>
 
+    <!-- ============ MIS TICKETS ============ -->
+    <section class="seccion oscura" id="mis-tickets" hidden>
+      <div class="contenedor">
+        <div class="cab-seccion sp-cab-centro rv">
+          <p class="ceja">Mis tickets</p>
+          <h2 class="titulo">Consulta <span class="rojo">tu ticket</span></h2>
+          <p class="bajada">Aquí ves el estado de las solicitudes que enviaste desde este celular. Si la enviaste desde otro equipo, abre el enlace de tu ticket.</p>
+        </div>
+        <div class="sp-mis" id="sp-mis"></div>
+      </div>
+    </section>
+
     <!-- ============ EN VIVO ============ -->
-    <section class="seccion oscura" id="en-vivo">
+    <section class="seccion" id="en-vivo">
       <div class="contenedor">
         <div class="sp-vivo rv">
           <div class="sp-vivo-ico" aria-hidden="true"><i data-ico="broadcast"></i><i></i><i></i></div>
@@ -148,7 +143,7 @@
     </section>
 
     <!-- ============ SOPORTE ============ -->
-    <section class="seccion" id="soporte">
+    <section class="seccion oscura" id="soporte">
       <div class="contenedor">
         <div class="cab-seccion sp-cab-centro rv">
           <p class="ceja">Soporte</p>
@@ -172,9 +167,9 @@
 
   <a class="sp-barra" id="sp-barra" href="#pago" hidden><span><b id="sp-barra-precio"></b><small>Gran sorteo PS5</small></span><span class="btn btn-rojo btn-sm">Quiero mi ticket</span></a>
 
-  <script src="js/contenido.js?v=10"></script>
-  <script src="js/nucleo.js?v=10"></script>
-  <script src="js/agenda.js?v=10"></script>
-  <script src="js/sorteo.js?v=1"></script>
+  <script src="js/contenido.js?v=11"></script>
+  <script src="js/nucleo.js?v=11"></script>
+  <script src="js/agenda.js?v=11"></script>
+  <script src="js/sorteo.js?v=2"></script>
 </body>
 </html>
