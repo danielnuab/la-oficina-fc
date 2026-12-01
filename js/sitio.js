@@ -66,6 +66,11 @@
       <h3>${esc(l.t)}</h3><p>${esc(l.d)}</p><span class="doc-ir">Ver documento ${ico("external")}</span></a>`).join("");
     U.$("#pie-docs").innerHTML = LO.ENLACES.map(l => `<a href="${l.url}" target="_blank" rel="noopener">${esc(l.t)}</a>`).join("");
     U.$("#anio").textContent = new Date().getFullYear();
+    const C = LO.CONTACTO;
+    U.$("#pie-contacto").insertAdjacentHTML("beforeend", `
+      <a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">${ico("whatsapp")}<span>${esc(C.whatsappVer)}</span></a>
+      <a href="mailto:${C.correo}">${ico("mail")}<span>${esc(C.correo).replace("@", "<wbr>@")}</span></a>
+      <a href="${C.facebook}" target="_blank" rel="noopener">${ico("facebook")}<span>Facebook del club</span></a>`);
 
     // marca deportiva (swoosh rojo) y patrocinadores
     U.$$("[data-swoosh]").forEach(el => { el.innerHTML = LO.SWOOSH; });

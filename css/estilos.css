@@ -206,7 +206,9 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; backgrou
 .cta-panel p { max-width: 62ch; margin: 6px 0 0; color: rgba(255, 255, 255, .88); }
 
 .pie { border-top: 1px solid var(--linea); background: #08080a; padding: 60px 0 26px; }
-.pie-in { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.2fr; gap: 30px; }
+.pie-in { display: grid; grid-template-columns: 1.2fr .9fr 1fr 1.1fr 1.25fr; gap: 30px; }
+.pie .pie-contacto a { display: flex; align-items: center; gap: 9px; overflow-wrap: break-word; min-width: 0; }
+.pie-contacto .ico { color: var(--rojo); }
 .pie-marca img { width: 120px; margin-bottom: 12px; }
 .pie-marca p { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 1.2rem; }
 .pie h4 { font-size: .74rem; text-transform: uppercase; letter-spacing: .18em; color: var(--rojo); margin-bottom: 12px; }

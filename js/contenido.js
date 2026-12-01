@@ -134,8 +134,28 @@ LO.ASOCIADOS = [
    al empezar el día y ese día muestra "¡Es hoy!". */
 LO.EVENTOS = [
   { id: "sorteo-ps5-2027", t: "Gran sorteo de una PS5", corto: "Sorteo PS5", fecha: "2027-01-30", hora: "", lugar: "Yurimaguas",
-    d: "El club sortea una consola PS5. Pregúntale a cualquier asociado cómo participar.", premio: "ps5" }
+    d: "El club sortea una consola PS5. Compra tu ticket con Yape en la página del sorteo o pídeselo a cualquier asociado.", premio: "ps5",
+    pagina: "sorteo.html" } // con "pagina", la portada muestra el botón "Ver sorteo" (abre en otra pestaña)
 ];
+
+/* ---------- Contacto público del club (pie de la web y página del sorteo) ---------- */
+LO.CONTACTO = {
+  correo: "laoficinafutbolclub@gmail.com",
+  whatsapp: "51982553058", whatsappVer: "982 553 058",
+  facebook: "https://www.facebook.com/profile.php?id=61558976011595"
+};
+
+/* ---------- Página del sorteo (sorteo.html) ----------
+   precio: soles por ticket; mientras sea null, la página pide consultarlo por WhatsApp.
+   paquetes: cantidades rápidas del formulario. El comprobante llega por WhatsApp
+   (la página no guarda datos de nadie). */
+LO.SORTEO = {
+  evento: "sorteo-ps5-2027",
+  precio: null,
+  paquetes: [1, 2, 3, 5, 10],
+  yape: { qr: "assets/sorteo/yape-qr.png", titular: "Daniel Augusto Núñez Arévalo" },
+  destino: "Lo recaudado suma para construir el Campus La Oficina, la casa propia del club."
+};
 
 /* ---------- Reglamento completo (se muestra dentro del panel) ---------- */
 LO.REGLAMENTO = [

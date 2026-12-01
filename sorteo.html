@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gran sorteo de una PS5 · La Oficina Fútbol Club</title>
+  <meta name="description" content="Participa en el gran sorteo de una PS5 de La Oficina Fútbol Club: paga tu ticket con Yape, envía tu comprobante por WhatsApp y mira el sorteo en vivo por Facebook. Lo recaudado va al Campus La Oficina.">
+  <meta name="theme-color" content="#0b0b0d">
+  <link rel="canonical" href="https://laoficinafc.org.pe/sorteo">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="La Oficina Fútbol Club">
+  <meta property="og:locale" content="es_PE">
+  <meta property="og:title" content="Gran sorteo de una PS5 · La Oficina FC">
+  <meta property="og:description" content="Paga tu ticket con Yape y mira el sorteo en vivo por Facebook. Sábado 30 de enero de 2027, Yurimaguas.">
+  <meta property="og:url" content="https://laoficinafc.org.pe/sorteo">
+  <meta property="og:image" content="https://laoficinafc.org.pe/assets/sorteo/og-sorteo.png?v=1">
+  <meta property="og:image:secure_url" content="https://laoficinafc.org.pe/assets/sorteo/og-sorteo.png?v=1">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Gran sorteo de una PS5 de La Oficina Fútbol Club">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Gran sorteo de una PS5 · La Oficina FC">
+  <meta name="twitter:description" content="Paga tu ticket con Yape y mira el sorteo en vivo por Facebook.">
+  <meta name="twitter:image" content="https://laoficinafc.org.pe/assets/sorteo/og-sorteo.png?v=1">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilos.css?v=10">
+  <link rel="stylesheet" href="css/sorteo.css?v=1">
+</head>
+<body class="sp">
+  <a class="saltar" href="#participar">Saltar al contenido</a>
+
+  <header class="cabecera sp-cab" id="cabecera">
+    <a class="marca" href="./" title="Ir a la web del club"><img src="assets/escudo-claro.png" alt="Escudo de La Oficina FC"><span>La Oficina<small>Fútbol Club</small></span></a>
+    <nav class="menu" id="menu">
+      <a href="#premio">Premio</a>
+      <a href="#participar">Cómo participar</a>
+      <a href="#pago">Pago</a>
+      <a href="#en-vivo">En vivo</a>
+      <a href="#soporte">Soporte</a>
+    </nav>
+    <a class="btn btn-sm sp-envivo" data-c="facebook" target="_blank" rel="noopener"><i class="sp-punto" aria-hidden="true"></i><span>En vivo</span></a>
+    <button class="btn-icono menu-btn" id="menu-btn" aria-label="Abrir menú" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3 12h18M3 6h18M3 18h18"/></svg></button>
+  </header>
+
+  <main>
+    <!-- ============ PREMIO ============ -->
+    <section class="sp-heroe" id="premio">
+      <div class="sp-heroe-fondo" aria-hidden="true"><div class="cancha"></div><div class="hoja sp-h1"></div><div class="hoja sp-h2"></div></div>
+      <div class="contenedor sp-heroe-in">
+        <div class="sp-heroe-txt">
+          <p class="ceja">Sorteo oficial · La Oficina FC</p>
+          <h1 class="sp-titulo"><span class="sp-t1">Gran sorteo de una</span><span class="sp-t2">PS5</span></h1>
+          <p class="evento-fecha" id="sp-fecha"></p>
+          <p class="sp-destino" id="sp-destino"></p>
+          <div id="sp-cuenta"></div>
+          <div class="sp-oferta">
+            <div class="sp-precio" id="sp-precio"></div>
+            <div class="sp-acciones">
+              <a class="btn btn-rojo btn-grande" href="#pago"><i data-ico="ticket"></i><span>Quiero mi ticket</span></a>
+              <a class="btn btn-fantasma btn-grande" href="#participar"><span>Cómo participar</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="sp-heroe-arte" id="sp-arte">
+          <span class="evento-sello">Sorteo PS5</span>
+        </div>
+      </div>
+      <div class="contenedor"><ul class="sp-garantias" id="sp-garantias"></ul></div>
+    </section>
+
+    <!-- ============ CÓMO PARTICIPAR ============ -->
+    <section class="seccion oscura" id="participar">
+      <div class="contenedor">
+        <div class="cab-seccion sp-cab-centro rv">
+          <p class="ceja">¿Cómo participar?</p>
+          <h2 class="titulo">Cinco pasos y <span class="rojo">estás dentro</span></h2>
+          <p class="bajada">Sin registros ni contraseñas: pagas con Yape, nos mandas la captura por WhatsApp y te respondemos con tu número de ticket.</p>
+        </div>
+        <ol class="sp-pasos" id="sp-pasos"></ol>
+      </div>
+    </section>
+
+    <!-- ============ PAGO ============ -->
+    <section class="seccion" id="pago">
+      <div class="contenedor">
+        <div class="cab-seccion sp-cab-centro rv">
+          <p class="ceja">Método de pago</p>
+          <h2 class="titulo">Paga con <span class="sp-yape-txt">Yape</span></h2>
+          <p class="bajada">Escanea el código desde tu app Yape. Luego completa tus datos y envía tu comprobante por WhatsApp para validar tu participación.</p>
+        </div>
+        <div class="sp-pago">
+          <figure class="sp-yape rv">
+            <img id="sp-qr" alt="Código QR de Yape para pagar el ticket del sorteo" width="904" height="1280">
+            <figcaption class="sp-yape-pie"><i data-ico="qr"></i><span>Escanea el QR desde tu app Yape</span></figcaption>
+            <a class="btn btn-blanco btn-bloque" id="sp-qr-bajar" download="yape-sorteo-la-oficina-fc.png"><i data-ico="download"></i><span>Descargar QR</span></a>
+            <details class="sp-ayuda">
+              <summary>¿Estás viendo esto en tu celular?</summary>
+              <ol>
+                <li>Toca <b>Descargar QR</b> y guárdalo en tu galería.</li>
+                <li>Abre Yape y entra a <b>Escanear QR</b>.</li>
+                <li>Elige la opción para subir una imagen y selecciona el QR guardado.</li>
+              </ol>
+            </details>
+          </figure>
+
+          <form class="sp-form rv" id="sp-form" novalidate style="--d:120ms">
+            <div class="sp-form-cab">
+              <span class="sp-paso-n">03</span>
+              <div><h3>Envía tu comprobante</h3><p class="mini">Te respondemos por WhatsApp con tu número de ticket.</p></div>
+            </div>
+            <label class="sp-campo">
+              <span>Tu nombre completo</span>
+              <input name="nombre" autocomplete="name" placeholder="Nombres y apellidos" required minlength="5" maxlength="80">
+              <em class="sp-error" id="sp-err-nombre" hidden>Escribe tu nombre y apellido, así sabremos a quién va el ticket.</em>
+            </label>
+            <fieldset class="sp-campo">
+              <legend>¿Cuántos tickets?</legend>
+              <div class="sp-chips" id="sp-chips"></div>
+              <label class="sp-otra" id="sp-otra" hidden><span>Otra cantidad</span><input name="otra" type="number" inputmode="numeric" min="1" max="200" step="1" value="4"></label>
+            </fieldset>
+            <div class="sp-total" id="sp-total"></div>
+            <button class="btn btn-rojo btn-grande btn-bloque sp-enviar" type="submit"><i data-ico="whatsapp"></i><span>Enviar comprobante por WhatsApp</span></button>
+            <p class="sp-nota"><i data-ico="shield"></i><span>Se abrirá WhatsApp con tu mensaje listo. <b>Adjunta la captura de tu Yape</b> y envíalo. Esta página no guarda tus datos.</span></p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ EN VIVO ============ -->
+    <section class="seccion oscura" id="en-vivo">
+      <div class="contenedor">
+        <div class="sp-vivo rv">
+          <div class="sp-vivo-ico" aria-hidden="true"><i data-ico="broadcast"></i><i></i><i></i></div>
+          <div class="sp-vivo-txt">
+            <p class="ceja">Transmisión en vivo</p>
+            <h2 class="titulo">El sorteo, <span class="rojo">en directo</span></h2>
+            <p class="bajada">Lo transmitimos en vivo por la página de Facebook del club, para que todos vean cómo sale el número ganador.</p>
+            <p class="sp-vivo-fecha" id="sp-vivo-fecha"></p>
+          </div>
+          <a class="btn btn-grande sp-btn-fb" data-c="facebook" target="_blank" rel="noopener"><i data-ico="facebook"></i><span>Ver en Facebook</span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SOPORTE ============ -->
+    <section class="seccion" id="soporte">
+      <div class="contenedor">
+        <div class="cab-seccion sp-cab-centro rv">
+          <p class="ceja">Soporte</p>
+          <h2 class="titulo">¿Tienes <span class="rojo">dudas?</span></h2>
+          <p class="bajada">Escríbenos por el canal que prefieras. Te atiende la directiva del club.</p>
+        </div>
+        <div class="sp-soporte" id="sp-soporte"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor pie-in sp-pie-in">
+      <div class="pie-marca"><img src="assets/escudo-completo.png" alt="La Oficina FC"><p>¡Somos la oficina del fútbol!</p></div>
+      <div><h4>Sorteo</h4><a href="#premio">Premio</a><a href="#participar">Cómo participar</a><a href="#pago">Pago con Yape</a><a href="#en-vivo">Transmisión en vivo</a><a href="#soporte">Soporte</a></div>
+      <div><h4>El club</h4><a href="./">Web de La Oficina FC</a><a href="./#campus">Campus La Oficina</a><a href="./#junta">Junta directiva</a><a href="./#patrocinadores">Patrocinadores</a></div>
+      <div class="pie-contacto" id="pie-contacto"><h4>Contacto</h4></div>
+    </div>
+    <p class="pie-legal">© <span id="anio"></span> La Oficina Fútbol Club · Asociación sin fines de lucro · Yurimaguas, Perú</p>
+  </footer>
+
+  <a class="sp-barra" id="sp-barra" href="#pago" hidden><span><b id="sp-barra-precio"></b><small>Gran sorteo PS5</small></span><span class="btn btn-rojo btn-sm">Quiero mi ticket</span></a>
+
+  <script src="js/contenido.js?v=10"></script>
+  <script src="js/nucleo.js?v=10"></script>
+  <script src="js/agenda.js?v=10"></script>
+  <script src="js/sorteo.js?v=1"></script>
+</body>
+</html>

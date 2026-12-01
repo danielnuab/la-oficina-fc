@@ -61,7 +61,8 @@
       "BEGIN:VALARM", "TRIGGER:-P1D", "ACTION:DISPLAY", `DESCRIPTION:Mañana: ${ev.t}`, "END:VALARM",
       "END:VEVENT", "END:VCALENDAR"].join("\r\n");
   };
-  const enlaceWhatsApp = ev => "https://wa.me/?text=" + encodeURIComponent(`${ev.t} de La Oficina FC: ${G.fechaTexto(ev)}. ${location.origin}${location.pathname}#eventos`);
+  const base = () => location.origin + location.pathname.replace(/[^/]*$/, "");
+  const enlaceWhatsApp = ev => "https://wa.me/?text=" + encodeURIComponent(`${ev.t} de La Oficina FC: ${G.fechaTexto(ev)}. ${ev.pagina ? base() + ev.pagina.replace(/\.html$/, "") : base() + "#eventos"}`);
 
   // consola dibujada en SVG (genérica, sin marcas)
   const consola = `<svg class="premio-svg" viewBox="0 0 260 300" aria-hidden="true">
@@ -86,6 +87,8 @@
     </g>
   </svg>`;
 
+  G.consola = consola; // también la usa la página del sorteo
+
   G.pintarEventos = cont => {
     const lista = G.proximos();
     const seccion = cont.closest("section");
@@ -100,7 +103,8 @@
           ${ev.d ? `<p class="bajada">${esc(ev.d)}</p>` : ""}
           ${G.htmlCuenta(ev, "cuenta-grande")}
           <div class="evento-acciones">
-            <button class="btn btn-rojo" data-ics="${esc(ev.id)}">${ico("calendar")}<span>Agregar a mi calendario</span></button>
+            ${ev.pagina ? `<a class="btn btn-rojo" href="${esc(ev.pagina)}" target="_blank" rel="noopener">${ico("ticket")}<span>Ver sorteo</span>${ico("external")}</a>` : ""}
+            <button class="btn ${ev.pagina ? "btn-suave" : "btn-rojo"}" data-ics="${esc(ev.id)}">${ico("calendar")}<span>Agregar a mi calendario</span></button>
             <a class="btn btn-fantasma" href="${enlaceWhatsApp(ev)}" target="_blank" rel="noopener">${ico("msg")}<span>Compartir por WhatsApp</span></a>
           </div>
         </div>
