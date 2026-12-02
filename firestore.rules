@@ -31,12 +31,17 @@ service cloud.firestore {
     }
     // datos del club: los ve todo asociado con cuenta; los cambia un administrador
     match /club/datos { allow read: if esMiembro(); allow write: if esAdmin(); }
-    // celulares + tesoreria del club. Se EXIGE que el guardado traiga la tesoreria: una pestana
-    // con una version vieja del panel escribia solo los celulares y, al ser setDoc (reemplazo
-    // completo), borraba todos los movimientos de caja. Ahora ese guardado se rechaza.
+    // celulares + tesoreria del club. El documento se escribe con setDoc (reemplazo completo),
+    // asi que un cliente con datos incompletos puede vaciar la caja sin querer. Dos candados:
+    //  1) el guardado debe traer el campo "tesoreria" (una version vieja del panel no lo mandaba);
+    //  2) no puede quitar mas de un movimiento de golpe: el panel agrega (+1), edita (=) o
+    //     elimina de a uno (-1), nunca borra la lista entera. Un vaciado masivo se rechaza.
     match /club/privado {
       allow read: if esAdmin();
-      allow write: if esAdmin() && request.resource.data.keys().hasAll(["celulares", "tesoreria"]);
+      allow write: if esAdmin()
+        && request.resource.data.keys().hasAll(["celulares", "tesoreria"])
+        && (resource == null || !("tesoreria" in resource.data)
+            || request.resource.data.tesoreria.movs.size() >= resource.data.tesoreria.movs.size() - 1);
     }
     match /jornadas/{id} { allow read: if esMiembro(); allow write: if esAdmin(); }
     match /rifas/{id} { allow read: if esMiembro(); allow write: if esAdmin(); }
