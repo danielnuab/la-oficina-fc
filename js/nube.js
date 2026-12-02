@@ -49,6 +49,9 @@ const N = LO.Nube = { listo: false, perfil: null, usuarioFb: null, enLinea: navi
 const espejo = new Map();        // ruta → contenido canónico de lo último sabido en la nube
 const partes = { datos: null, privado: null, jornadas: new Map(), rifas: new Map(), ventas: new Map(), perfiles: new Map(), solicitudes: new Map(), bitacora: [] };
 let escuchas = [], pendientesBitacora = [], avisar = null;
+// club/privado guarda la tesorería: no se publica hasta saber qué hay en la nube y haberlo
+// pasado a Store.data. Escribirlo a ciegas borraría los movimientos ya registrados.
+let privadoRecibido = false, privadoListo = false;
 
 const esAdmin = () => !!N.perfil && N.perfil.rol === "admin";
 const mapearPerfil = (uid, d) => ({ id: uid, usuario: d.usuario, rol: d.rol, asociadoId: d.asociadoId || null, debeCambiar: !!d.debeCambiar, creado: d.creado || "" });
@@ -61,7 +64,7 @@ function construirDocs(d) {
   (d.asociados || []).forEach(a => { if (a.celular) celulares[a.id] = a.celular; });
   docs.set("club/datos", limpio({ v: d.v || 2, club: d.club, asociados, semillaVista: d.semillaVista || {} }));
   // solo administradores: celulares y la tesorería del club
-  docs.set("club/privado", limpio({ celulares, tesoreria: d.tesoreria || { movs: [] } }));
+  if (privadoListo) docs.set("club/privado", limpio({ celulares, tesoreria: d.tesoreria || { movs: [] } }));
   docs.set("publico/web", limpio({ cumples: (d.asociados || []).filter(a => a.activo && a.cumple).map(a => ({ id: a.id, nombre: a.nombre, apodo: a.apodo || "", cumple: a.cumple, dorsal: a.dorsal || "", cargo: a.cargo || "" })) }));
   // lista de convocados de las últimas jornadas cerradas, para la web pública (solo nombre y dorsal)
   const cerradas = (d.jornadas || []).filter(j => j.cerrada).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6);
@@ -130,6 +133,7 @@ async function subir() {
     if (espejo.get(ruta) !== c && puedeEscribir(ruta)) { ops.push(["set", ruta, data]); espejo.set(ruta, c); aplicarParte(ruta, data); }
   });
   [...espejo.keys()].forEach(ruta => {
+    if (ruta === "club/privado") return; // documento fijo: no se borra nunca, aunque esta vuelta no se publique
     if (!docs.has(ruta) && TIPOS_ESCRIBIBLES.some(t => ruta.startsWith(t)) && puedeEscribir(ruta)) { ops.push(["del", ruta]); espejo.delete(ruta); aplicarParte(ruta, null); }
   });
   pendientesBitacora.splice(0).forEach(b => ops.push(["set", "bitacora/" + Date.now().toString(36) + sufijo(), b]));
@@ -153,7 +157,7 @@ function ensamblar() {
     const porId = new Map((d.asociados || []).map(a => [a.id, a]));
     d.asociados = nuevos.map(a => porId.has(a.id) ? reemplazarEnSitio(porId.get(a.id), a) : a);
   }
-  if (partes.privado) d.tesoreria = limpio(partes.privado.tesoreria || { movs: [] });
+  if (privadoRecibido) { d.tesoreria = limpio((partes.privado && partes.privado.tesoreria) || { movs: [] }); privadoListo = true; }
   const sincronizarLista = (lista, mapa, armar) => {
     const porId = new Map((lista || []).map(x => [x.id, x]));
     return [...mapa.values()].map(x => { const nuevo = armar(x); return porId.has(nuevo.id) ? reemplazarEnSitio(porId.get(nuevo.id), nuevo) : nuevo; });
@@ -187,9 +191,9 @@ function escuchar() {
   dejarDeEscuchar();
   const esperas = [];
   const primera = () => { let r; esperas.push(new Promise(x => { r = x; setTimeout(x, 9000); })); let hecho = false; return () => { if (!hecho) { hecho = true; r(); } }; };
-  const alDoc = ruta => {
+  const alDoc = (ruta, alLlegar) => {
     const lista = primera();
-    escuchas.push(onSnapshot(doc(db, ruta), s => { if (recibir(ruta, s.exists() ? s.data() : null)) programarAviso(); lista(); }, err => { console.warn(ruta, err.code); lista(); }));
+    escuchas.push(onSnapshot(doc(db, ruta), s => { if (recibir(ruta, s.exists() ? s.data() : null)) programarAviso(); if (alLlegar) alLlegar(); lista(); }, err => { console.warn(ruta, err.code); lista(); }));
   };
   const alColeccion = (nombre, q) => {
     const lista = primera();
@@ -209,7 +213,7 @@ function escuchar() {
   alColeccion("rifas");
   alColeccion("ventas");
   if (esAdmin()) {
-    alDoc("club/privado");
+    alDoc("club/privado", () => { privadoRecibido = true; });
     alColeccion("perfiles");
     const lista = primera();
     escuchas.push(onSnapshot(query(collection(db, "bitacora"), orderBy("f", "desc"), limit(60)), s => {
@@ -229,6 +233,7 @@ function escuchar() {
 function dejarDeEscuchar() { escuchas.forEach(f => f()); escuchas = []; }
 function reiniciarEstado() {
   dejarDeEscuchar(); espejo.clear(); pendientesBitacora = [];
+  privadoRecibido = privadoListo = false;
   partes.datos = partes.privado = null; ["jornadas", "rifas", "ventas", "perfiles", "solicitudes"].forEach(k => partes[k].clear()); partes.bitacora = [];
   Store.data = LO.vacio();
 }
@@ -243,6 +248,7 @@ async function prepararDatosAdmin() {
     base.usuarios = []; base.bitacora = [];
     reemplazarEnSitio(Store.data, base);
     Store.registrar("Activó el panel en la nube");
+    privadoListo = privadoRecibido; // la nube está vacía: no hay tesorería que pisar
     N.listo = true; await subir(); return;
   }
   ensamblar();

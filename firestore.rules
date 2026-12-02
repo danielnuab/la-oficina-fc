@@ -31,7 +31,13 @@ service cloud.firestore {
     }
     // datos del club: los ve todo asociado con cuenta; los cambia un administrador
     match /club/datos { allow read: if esMiembro(); allow write: if esAdmin(); }
-    match /club/privado { allow read, write: if esAdmin(); }
+    // celulares + tesoreria del club. Se EXIGE que el guardado traiga la tesoreria: una pestana
+    // con una version vieja del panel escribia solo los celulares y, al ser setDoc (reemplazo
+    // completo), borraba todos los movimientos de caja. Ahora ese guardado se rechaza.
+    match /club/privado {
+      allow read: if esAdmin();
+      allow write: if esAdmin() && request.resource.data.keys().hasAll(["celulares", "tesoreria"]);
+    }
     match /jornadas/{id} { allow read: if esMiembro(); allow write: if esAdmin(); }
     match /rifas/{id} { allow read: if esMiembro(); allow write: if esAdmin(); }
     // foto oficial post partido de cada jornada (norma 16): una imagen por documento
