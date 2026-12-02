@@ -9,7 +9,10 @@
   const { U } = LO;
   const ico = LO.ico, esc = U.esc;
   const S = LO.SORTEO, C = LO.CONTACTO, G = LO.Agenda;
-  const ev = (LO.EVENTOS || []).find(e => e.id === S.evento);
+  // el sorteo de esta página: el que el panel anuncia "con botón Ver sorteo" (publico/eventos);
+  // mientras eso no cargue (o sin conexión) se usa el escrito en contenido.js
+  let ev = (LO.EVENTOS || []).find(e => e.id === S.evento);
+  let cancelado = false; // el panel ya no anuncia ningún sorteo con página: se canceló, se sorteó o se eliminó
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const SDK = "https://www.gstatic.com/firebasejs/13.4.0/";
   const soles = n => "S/ " + Number(n).toLocaleString("es-PE", { minimumFractionDigits: Number.isInteger(+n) ? 0 : 2, maximumFractionDigits: 2 });
@@ -18,8 +21,8 @@
 
   let pub = null;     // publico/sorteo: la rifa que el panel vende por la web
   let cargado = false;
-  const web = () => !!(pub && pub.activa && pub.rifa);
-  const terminado = () => !!ev && Date.now() > G.fin(ev);
+  const web = () => !!(pub && pub.activa && pub.rifa) && !cancelado && (!ev || !ev.rifa || pub.rifa === ev.rifa);
+  const terminado = () => !cancelado && !!ev && Date.now() > G.fin(ev);
   const precio = () => web() ? pub.precio : S.precio;
   const titulo = () => web() ? pub.titulo : ev ? ev.t : "Sorteo de La Oficina FC";
 
@@ -27,13 +30,23 @@
   U.$$("[data-ico]").forEach(el => { el.outerHTML = ico(el.dataset.ico); });
   U.$$("[data-c=facebook]").forEach(a => { a.href = C.facebook; });
 
-  /* ---------- premio (fijo) ---------- */
-  U.$("#sp-arte").insertAdjacentHTML("afterbegin", G.consola);
-  if (ev) {
+  /* ---------- premio: título, fecha y dibujo del sorteo que anuncia el panel ---------- */
+  function pintarCabecera() {
+    if (!ev) return;
+    const m = String(ev.t || "").trim().match(/^(.*\S)\s+(\S+)$/);
+    U.$(".sp-t1").textContent = m ? m[1] : "";
+    U.$(".sp-t2").textContent = m ? m[2] : ev.t;
+    document.title = `${ev.t} · La Oficina Fútbol Club`;
+    U.$("#sp-arte .evento-sello").textContent = ev.corto || "Sorteo";
+    U.$("#sp-barra small").textContent = ev.corto || ev.t;
+    const arte = U.$("#sp-arte");
+    U.$$(".premio-svg, .sp-trofeo", arte).forEach(x => x.remove());
+    arte.insertAdjacentHTML("afterbegin", ev.premio === "ps5" ? G.consola : `<div class="evento-ico sp-trofeo">${ico("trophy")}</div>`);
     U.$("#sp-fecha").innerHTML = `${ico("calendar")}<span>${G.fechaTexto(ev)}${ev.lugar ? ` · ${esc(ev.lugar)}` : ""}</span>`;
     U.$("#sp-vivo-fecha").innerHTML = `${ico("calendar")}<span>Transmisión: ${G.fechaTexto(ev).replace(/^./, c => c.toLowerCase())}</span>`;
     U.$("#sp-cuenta").innerHTML = G.htmlCuenta(ev, "cuenta-grande");
   }
+  pintarCabecera();
   U.$("#sp-destino").textContent = S.destino;
   const qr = U.$("#sp-qr");
   qr.src = S.yape.qr; U.$("#sp-qr-bajar").href = S.yape.qr;
@@ -42,12 +55,13 @@
   /* ---------- lo que depende de la venta web ---------- */
   function pintarPrecio() {
     const el = U.$("#sp-precio");
+    if (cancelado) { el.innerHTML = `<b class="sp-consulta">Sorteo no disponible</b><span>La directiva del club lo retiró de la venta.</span>`; U.$("#sp-barra-precio").textContent = "Sorteo no disponible"; return; }
     if (terminado()) { el.innerHTML = `<b class="sp-consulta">Sorteo realizado</b><span>Gracias por participar. Mira la transmisión en Facebook.</span>`; return; }
     if (!cargado) { el.innerHTML = `<b class="sp-consulta">Precio del ticket</b><span>Cargando…</span>`; return; }
     if (precio()) {
       const quedan = web() ? (pub.disponibles > 0 ? `<em class="sp-quedan">Quedan ${pub.disponibles} por la web</em>` : `<em class="sp-quedan agotado">Agotados por la web</em>`) : "";
       el.innerHTML = `<b>${soles(precio())}</b><span>por ticket</span>${quedan}`;
-    } else el.innerHTML = `<b class="sp-consulta">Precio del ticket</b><span>consúltalo por <a href="${wa("Hola, ¿cuánto cuesta el ticket del Gran sorteo de una PS5 de La Oficina FC?")}" target="_blank" rel="noopener">WhatsApp</a></span>`;
+    } else el.innerHTML = `<b class="sp-consulta">Precio del ticket</b><span>consúltalo por <a href="${wa(`Hola, ¿cuánto cuesta el ticket del ${titulo()} de La Oficina FC?`)}" target="_blank" rel="noopener">WhatsApp</a></span>`;
     U.$("#sp-barra-precio").textContent = precio() ? `${soles(precio())} por ticket` : "Pide tu ticket";
   }
   function pintarGarantias() {
@@ -269,6 +283,13 @@
 
   function pintarForm() {
     const form = U.$("#sp-form");
+    if (cancelado) {
+      form.onsubmit = form.onchange = form.oninput = null;
+      form.innerHTML = `<div class="sp-form-cab"><span class="sp-paso-n">${ico("ban")}</span><div><h3>Este sorteo no está disponible</h3><p class="mini">La directiva del club lo retiró de la venta. Si ya compraste un ticket, escríbenos y te ayudamos.</p></div></div>
+        <a class="btn btn-fantasma btn-bloque" href="${wa(`Hola, compré un ticket del ${titulo()} de La Oficina FC y vi que ya no está disponible. ¿Me ayudan?`)}" target="_blank" rel="noopener">${ico("whatsapp")}<span>Escribir por WhatsApp</span></a>
+        <a class="btn btn-suave btn-bloque" href="./#eventos">${ico("calendar")}<span>Ver los eventos del club</span></a>`;
+      return;
+    }
     if (terminado()) {
       form.onsubmit = form.onchange = form.oninput = null;
       form.innerHTML = `<div class="sp-form-cab"><span class="sp-paso-n">${ico("check")}</span><div><h3>La venta de tickets cerró</h3><p class="mini">Este sorteo ya se realizó. Si participaste y tienes una consulta, escríbenos.</p></div></div>
@@ -281,6 +302,7 @@
 
   function pintar() {
     document.body.classList.toggle("sp-terminado", terminado());
+    document.body.classList.toggle("sp-cancelado", cancelado);
     document.body.classList.toggle("sp-web", web());
     pintarPrecio(); pintarGarantias(); pintarPasos(); pintarForm();
   }
@@ -358,16 +380,20 @@
   function alternar() { U.$$("main > section.seccion").filter(s => !s.hidden).forEach((s, i) => s.classList.toggle("oscura", i % 2 === 0)); }
 
   /* ---------- soporte y pie ---------- */
-  const tarjetas = [
-    { i: "whatsapp", t: "Atención al participante", d: `WhatsApp ${C.whatsappVer}`, url: wa("Hola, tengo una consulta sobre el Gran sorteo de una PS5 de La Oficina FC."), c: "verde" },
-    { i: "facebook", t: "Transmisión en vivo", d: "Facebook de La Oficina FC", url: C.facebook, c: "azul" },
-    { i: "mail", t: "Correo del club", d: C.correo, url: `mailto:${C.correo}?subject=${encodeURIComponent("Sorteo PS5")}`, c: "rojo" },
-    { i: "world", t: "Conoce al club", d: "laoficinafc.org.pe", url: "./", c: "oro", misma: true }
-  ];
-  U.$("#sp-soporte").innerHTML = tarjetas.map((x, k) => `
-    <a class="sp-sop sp-${x.c} rv" style="--d:${k * 80}ms" href="${x.url}" ${x.misma ? "" : `target="_blank" rel="noopener"`}>
-      <span class="sp-sop-ico">${ico(x.i)}</span><h3>${x.t}</h3><p>${esc(x.d).replace("@", "<wbr>@")}</p>
-    </a>`).join("");
+  function pintarSoporte() {
+    const tarjetas = [
+      { i: "whatsapp", t: "Atención al participante", d: `WhatsApp ${C.whatsappVer}`, url: wa(`Hola, tengo una consulta sobre el ${titulo()} de La Oficina FC.`), c: "verde" },
+      { i: "facebook", t: "Transmisión en vivo", d: "Facebook de La Oficina FC", url: C.facebook, c: "azul" },
+      { i: "mail", t: "Correo del club", d: C.correo, url: `mailto:${C.correo}?subject=${encodeURIComponent((ev && ev.corto) || "Sorteo")}`, c: "rojo" },
+      { i: "world", t: "Conoce al club", d: "laoficinafc.org.pe", url: "./", c: "oro", misma: true }
+    ];
+    const ya = U.$("#sp-soporte .sp-sop.in") ? " in" : "";
+    U.$("#sp-soporte").innerHTML = tarjetas.map((x, k) => `
+      <a class="sp-sop sp-${x.c} rv${ya}" style="--d:${k * 80}ms" href="${x.url}" ${x.misma ? "" : `target="_blank" rel="noopener"`}>
+        <span class="sp-sop-ico">${ico(x.i)}</span><h3>${x.t}</h3><p>${esc(x.d).replace("@", "<wbr>@")}</p>
+      </a>`).join("");
+  }
+  pintarSoporte();
   U.$("#pie-contacto").insertAdjacentHTML("beforeend", `
     <a href="${wa()}" target="_blank" rel="noopener">${ico("whatsapp")}<span>${esc(C.whatsappVer)}</span></a>
     <a href="mailto:${C.correo}">${ico("mail")}<span>${esc(C.correo).replace("@", "<wbr>@")}</span></a>
@@ -389,15 +415,16 @@
   // barra fija en el celular: aparece al pasar el premio y se esconde en la zona de pago y en el pie
   const barra = U.$("#sp-barra");
   const vis = { premio: true, pago: false, pie: false };
-  const io2 = new IntersectionObserver(es => { es.forEach(e => { vis[e.target.dataset.barra] = e.isIntersecting; }); barra.hidden = terminado() || vis.premio || vis.pago || vis.pie; });
+  const io2 = new IntersectionObserver(es => { es.forEach(e => { vis[e.target.dataset.barra] = e.isIntersecting; }); barra.hidden = terminado() || cancelado || vis.premio || vis.pago || vis.pie; });
   [["premio", "#premio"], ["pago", "#pago"], ["pie", ".pie"]].forEach(([k, s]) => { const el = U.$(s); el.dataset.barra = k; io2.observe(el); });
 
-  // la consola sigue al puntero (solo escritorio)
-  const consola = U.$("#sp-arte .premio-svg");
-  if (!quieto && matchMedia("(pointer:fine)").matches && consola) {
+  // el dibujo del premio sigue al puntero (solo escritorio)
+  if (!quieto && matchMedia("(pointer:fine)").matches) {
     addEventListener("pointermove", e => {
+      const premio = U.$("#sp-arte .premio-svg, #sp-arte .sp-trofeo");
+      if (!premio) return;
       const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
-      consola.style.transform = `translate3d(${x * -12}px, ${y * -8}px, 0) rotate(${x * 4}deg)`;
+      premio.style.transform = `translate3d(${x * -12}px, ${y * -8}px, 0) rotate(${x * 4}deg)`;
     }, { passive: true });
   }
 
@@ -406,5 +433,15 @@
   pintarMis();
   desdeEnlace();
   const tope = new Promise(r => setTimeout(() => r(null), 6000)); // sin respuesta en 6 s: queda el modo WhatsApp
-  Promise.race([G.leerPublico("sorteo"), tope]).then(d => { pub = d; cargado = true; pintar(); });
+  Promise.race([Promise.all([G.leerPublico("sorteo"), G.leerPublico("eventos")]), tope]).then(res => {
+    const [d, evs] = res || [null, null];
+    pub = d;
+    if (evs && Array.isArray(evs.lista)) {
+      const delPanel = evs.lista.find(e => e && e.pagina && /^\d{4}-\d{2}-\d{2}$/.test(e.fecha || ""));
+      if (delPanel) ev = delPanel; else cancelado = true;
+    }
+    cargado = true;
+    pintarCabecera(); pintarSoporte(); pintar();
+    barra.hidden = barra.hidden || cancelado || terminado();
+  });
 })();

@@ -12,7 +12,24 @@
   G.momento = ev => new Date(`${ev.fecha}T${ev.hora || "00:00"}:00${TZ}`).getTime();
   // sin hora, el evento dura todo ese día; con hora, se da por terminado 3 horas después
   G.fin = ev => ev.hora ? G.momento(ev) + 3 * 3600e3 : new Date(`${ev.fecha}T23:59:59${TZ}`).getTime();
-  G.proximos = () => (LO.EVENTOS || []).filter(ev => G.fin(ev) > Date.now()).sort((a, b) => G.momento(a) - G.momento(b));
+  /* Los sorteos los publica el panel (publico/eventos, rifas con "Anunciar en la página web"): si una
+     rifa se cancela, se sortea o se elimina, sale de la lista. Mientras ese documento no exista (o sin
+     conexión) se usan los eventos escritos en contenido.js. */
+  G.eventosNube = null;
+  G.lista = () => {
+    // un administrador con sesión ve al instante lo que dicen sus rifas (también en el Inicio del panel)
+    const enVivo = LO.Auth && LO.Auth.esAdmin() && LO.Rifa && Array.isArray(Store.data.club.importados) ? LO.Rifa.eventosWeb() : null;
+    const nube = enVivo || G.eventosNube;
+    return nube ? [...nube, ...(LO.EVENTOS || []).filter(e => !e.deRifa)] : (LO.EVENTOS || []);
+  };
+  G.cargarEventos = async () => {
+    if (LO.Auth && LO.Auth.esAdmin() && LO.Rifa) { G.eventosNube = LO.Rifa.eventosWeb(); return true; }
+    const d = await G.leerPublico("eventos");
+    if (!d || !Array.isArray(d.lista)) return false;
+    G.eventosNube = d.lista.filter(e => e && e.id && e.t && /^\d{4}-\d{2}-\d{2}$/.test(e.fecha || ""));
+    return true;
+  };
+  G.proximos = () => G.lista().filter(ev => G.fin(ev) > Date.now()).sort((a, b) => G.momento(a) - G.momento(b));
   G.proximo = () => G.proximos()[0] || null;
   const horaTexto = h => { const [hh, mm] = h.split(":").map(Number); return `${((hh + 11) % 12) + 1}:${U.pad(mm)} ${hh < 12 ? "a. m." : "p. m."}`; };
   G.fechaTexto = ev => { const d = U.parse(ev.fecha); return `${U.cap(U.DIAS[d.getDay()])} ${d.getDate()} de ${U.MESES[d.getMonth()]} de ${d.getFullYear()}${ev.hora ? ` · ${horaTexto(ev.hora)}` : ""}`; };
@@ -91,8 +108,9 @@
 
   G.pintarEventos = cont => {
     const lista = G.proximos();
-    const seccion = cont.closest("section");
-    if (!lista.length) { if (seccion) seccion.hidden = true; return; }
+    // sin eventos se vacía solo este bloque: la sección también tiene a los cumpleañeros
+    cont.hidden = !lista.length;
+    if (!lista.length) { cont.innerHTML = ""; return; }
     const ev = lista[0], otros = lista.slice(1);
     cont.innerHTML = `
       <div class="evento rv">
@@ -114,7 +132,7 @@
     cont.onclick = e => {
       const b = e.target.closest("[data-ics]");
       if (!b) return;
-      const x = (LO.EVENTOS || []).find(o => o.id === b.dataset.ics);
+      const x = G.lista().find(o => o.id === b.dataset.ics);
       if (x) { U.descargar(`${x.id}.ics`, ics(x), "text/calendar"); LO.toast("Evento listo para tu calendario"); }
     };
   };

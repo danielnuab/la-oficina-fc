@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilos.css?v=13">
+  <link rel="stylesheet" href="css/estilos.css?v=14">
   <link rel="preload" as="image" href="assets/escudo-claro.png">
   <script>/* el telón de ingreso solo en la web pública (no al abrir directo el panel) y si se permiten animaciones */
     if (!/^#\//.test(location.hash) && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("js", "telon-activo");</script>
@@ -141,6 +141,26 @@
           <span class="cw-poster-in"><img alt=""><span class="giro" aria-hidden="true"></span></span>
           <span class="cw-lupa"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg>Ampliar</span>
         </a>
+      </div>
+      <!-- foto oficial post partido de la jornada elegida (la sube un administrador en la jornada) -->
+      <div class="contenedor cw-foto" hidden>
+        <div class="cwf-cab">
+          <div>
+            <p class="ceja">Foto oficial post partido</p>
+            <h3 class="cwf-titulo">Así terminó la <span class="rojo">jornada</span></h3>
+          </div>
+          <p class="cwf-hora"><b>—</b><span><span class="cwf-fecha"></span><br>hora de la foto</span></p>
+        </div>
+        <div class="cwf-escena">
+          <button class="cwf-marco cargando" data-cwf-ver aria-label="Ampliar la foto post partido">
+            <img alt=""><span class="giro" aria-hidden="true"></span>
+            <span class="cw-lupa"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg>Ampliar</span>
+          </button>
+        </div>
+        <div class="cwf-acc">
+          <button class="btn btn-rojo" data-cwf-compartir><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span>Compartir foto</span></button>
+          <button class="btn btn-fantasma" data-cwf-descargar><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Descargar</span></button>
+        </div>
       </div>
     </section>
 
@@ -276,16 +296,17 @@
   <!-- ===================== PANEL ===================== -->
   <div id="app" hidden></div>
 
-  <script src="js/contenido.js?v=13"></script>
-  <script src="js/nucleo.js?v=13"></script>
-  <script src="js/asistencia.js?v=13"></script>
-  <script src="js/convocados.js?v=13"></script>
-  <script src="js/foto.js?v=13"></script>
-  <script src="js/rifas.js?v=13"></script>
-  <script src="js/ticket.js?v=13"></script>
-  <script src="js/ventaweb.js?v=13"></script>
-  <script src="js/agenda.js?v=13"></script>
-  <script src="js/panel.js?v=13"></script>
-  <script src="js/sitio.js?v=13"></script>
+  <script src="js/contenido.js?v=14"></script>
+  <script src="js/nucleo.js?v=14"></script>
+  <script src="js/asistencia.js?v=14"></script>
+  <script src="js/convocados.js?v=14"></script>
+  <script src="js/foto.js?v=14"></script>
+  <script src="js/rifas.js?v=14"></script>
+  <script src="js/ticket.js?v=14"></script>
+  <script src="js/ventaweb.js?v=14"></script>
+  <script src="js/tesoreria.js?v=14"></script>
+  <script src="js/agenda.js?v=14"></script>
+  <script src="js/panel.js?v=14"></script>
+  <script src="js/sitio.js?v=14"></script>
 </body>
 </html>

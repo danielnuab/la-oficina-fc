@@ -60,11 +60,12 @@ function construirDocs(d) {
   const celulares = {};
   (d.asociados || []).forEach(a => { if (a.celular) celulares[a.id] = a.celular; });
   docs.set("club/datos", limpio({ v: d.v || 2, club: d.club, asociados, semillaVista: d.semillaVista || {} }));
-  docs.set("club/privado", limpio({ celulares }));
+  // solo administradores: celulares y la tesorería del club
+  docs.set("club/privado", limpio({ celulares, tesoreria: d.tesoreria || { movs: [] } }));
   docs.set("publico/web", limpio({ cumples: (d.asociados || []).filter(a => a.activo && a.cumple).map(a => ({ id: a.id, nombre: a.nombre, apodo: a.apodo || "", cumple: a.cumple, dorsal: a.dorsal || "", cargo: a.cargo || "" })) }));
   // lista de convocados de las últimas jornadas cerradas, para la web pública (solo nombre y dorsal)
   const cerradas = (d.jornadas || []).filter(j => j.cerrada).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6);
-  docs.set("publico/convocados", limpio({ jornadas: cerradas.map(j => ({ id: j.id, fecha: j.fecha, tipo: j.tipo,
+  docs.set("publico/convocados", limpio({ jornadas: cerradas.map(j => ({ id: j.id, fecha: j.fecha, tipo: j.tipo, foto: !!j.fotoPub,
     gente: LO.Asis.presentesDe(j).map(id => (d.asociados || []).find(a => a.id === id)).filter(Boolean).map(a => ({ nombre: a.nombre, dorsal: a.dorsal || "" })) })) }));
   (d.jornadas || []).forEach(j => docs.set("jornadas/" + j.id, limpio(j)));
   (d.rifas || []).forEach(r => {
@@ -80,7 +81,7 @@ function construirDocs(d) {
     Object.entries(porDueno).forEach(([k, nums]) => docs.set(`ventas/${r.id}__${k}`, limpio({ rifa: r.id, asociado: k.startsWith("_") ? null : k, numeros: nums })));
   });
   // la rifa que se vende en la página del sorteo: precio, premios y cuántos números web quedan
-  const rw = (d.rifas || []).find(r => r.web && r.web.activa && !r.sorteo);
+  const rw = (d.rifas || []).find(r => r.web && r.web.activa && !r.sorteo && r.estado !== "cancelada");
   if (rw) {
     let libres = 0;
     for (let n = rw.web.desde; n <= rw.web.hasta; n++) if (!(rw.numeros || {})[n]) libres++;
@@ -88,6 +89,9 @@ function construirDocs(d) {
     docs.set("publico/sorteo", limpio({ activa: true, rifa: rw.id, titulo: rw.titulo, precio: rw.precio, fechaSorteo: rw.fechaSorteo,
       premios: (rw.premios || []).map(p => p.nombre), bloque: rw.web.hasta - rw.web.desde + 1, libres, disponibles: Math.max(0, libres - enRevision) }));
   } else docs.set("publico/sorteo", { activa: false });
+  // rifas anunciadas en la web ("Próximo evento" y botón "Ver sorteo"): al cancelarlas, sortearlas o
+  // eliminarlas en el panel, desaparecen de la página
+  docs.set("publico/eventos", limpio({ lista: LO.Rifa ? LO.Rifa.eventosWeb(d.rifas || []) : [] }));
   return docs;
 }
 function puedeEscribir(ruta) {
@@ -149,6 +153,7 @@ function ensamblar() {
     const porId = new Map((d.asociados || []).map(a => [a.id, a]));
     d.asociados = nuevos.map(a => porId.has(a.id) ? reemplazarEnSitio(porId.get(a.id), a) : a);
   }
+  if (partes.privado) d.tesoreria = limpio(partes.privado.tesoreria || { movs: [] });
   const sincronizarLista = (lista, mapa, armar) => {
     const porId = new Map((lista || []).map(x => [x.id, x]));
     return [...mapa.values()].map(x => { const nuevo = armar(x); return porId.has(nuevo.id) ? reemplazarEnSitio(porId.get(nuevo.id), nuevo) : nuevo; });
@@ -244,7 +249,9 @@ async function prepararDatosAdmin() {
   // aplicar cambios de la lista oficial (LO.ASOCIADOS) que aún no estén en la nube
   const antes = canon(Store.data.asociados);
   LO.migrarDatos(Store.data);
-  if (canon(Store.data.asociados) !== antes) { N.listo = true; await subir(); }
+  // eventos de la web que nacieron fuera del panel (el sorteo de la PS5) pasan a ser rifas del panel, una sola vez
+  const importo = LO.Rifa && LO.Rifa.importarEventos ? LO.Rifa.importarEventos() : false;
+  if (canon(Store.data.asociados) !== antes || importo) { N.listo = true; await subir(); }
 }
 
 async function cargarPerfil(user) {
@@ -264,6 +271,8 @@ async function entrar(user) {
   // un administrador republica al entrar lo que ve la web (cumpleañeros y listas de convocados cerradas)
   if (esAdmin()) N.guardar();
   if (esAdmin()) setTimeout(ofrecerImportacion, 1200);
+  // fotos post partido ya subidas que aún no se ven en la web
+  if (esAdmin()) setTimeout(() => LO.Foto && LO.Foto.publicarPendientes && LO.Foto.publicarPendientes().catch(e => console.warn(e)), 2500);
   return perfil;
 }
 
@@ -376,6 +385,9 @@ N.importarLocal = d => {
 N.fotoLeer = async jid => { const s = await getDoc(doc(db, "fotos", jid)); return s.exists() ? s.data() : null; };
 N.fotoGuardar = (jid, datos) => setDoc(doc(db, "fotos", jid), datos);
 N.fotoBorrar = jid => deleteDoc(doc(db, "fotos", jid));
+// copia pública de la foto (publico/ es de lectura libre): la web la muestra bajo la lista de convocados
+N.fotoPublicar = (jid, datos) => setDoc(doc(db, "publico", "foto-" + jid), datos);
+N.fotoDespublicar = jid => deleteDoc(doc(db, "publico", "foto-" + jid));
 
 /* ---------- venta por la página del sorteo ---------- */
 N.comprobante = async id => { const s = await getDoc(doc(db, "comprobantes", id)); return s.exists() ? s.data().img : null; };

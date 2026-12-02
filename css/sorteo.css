@@ -211,6 +211,12 @@
 
 /* ---------- sorteo realizado ---------- */
 .sp-terminado .cuenta, .sp-terminado .sp-acciones .btn-rojo { display: none; }
+/* ---------- sorteo retirado desde el panel (rifa cancelada o eliminada) ---------- */
+.sp-cancelado .cuenta, .sp-cancelado .sp-acciones .btn-rojo { display: none; }
+.sp-cancelado .sp-heroe-arte { filter: grayscale(.85); opacity: .55; }
+.sp-heroe-arte .sp-trofeo { width: min(80%, 300px); height: auto; aspect-ratio: 1; transition: transform .5s var(--curva); animation: flota 6s ease-in-out infinite; }
+.sp-heroe-arte .sp-trofeo .ico { width: 46%; height: 46%; }
+.sp-form .btn-bloque + .btn-bloque { margin-top: 10px; }
 
 /* ---------- responsivo ---------- */
 @media (max-width: 1100px) {

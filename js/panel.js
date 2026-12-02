@@ -26,18 +26,37 @@
   const nombreUsuario = u => { const a = u && Store.asociado(u.asociadoId); return a ? U.primerNombre(a.nombre) : (u ? (u.rol === "admin" ? "Administrador" : u.usuario) : ""); };
 
   /* ---------------- conexión con la nube ---------------- */
+  /* pantalla de carga: el escudo se llena de abajo arriba mientras abre la nube */
+  const MENSAJES_CARGA = ["Conectando con la nube del club", "Verificando tu sesión", "Trayendo asistencia y rifas", "Casi listo"];
+  let relojCarga = null;
+  const escudoCarga = lleno => `<div class="carga-escudo ${lleno ? "quieto" : ""}" aria-hidden="true">
+      <img src="assets/escudo-claro.png" alt="" class="ce-base"><img src="assets/escudo-claro.png" alt="" class="ce-lleno"><i class="ce-brillo"></i></div>`;
+  const marcoCarga = (cuerpo, clase = "") => `<div class="carga ${clase}">
+      <div class="carga-franjas" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="carga-centro">${cuerpo}</div>
+      <p class="carga-pie">Panel de asociados · ${esc(LO.CLUB.ciudad || "Yurimaguas")}</p></div>`;
   P.conectando = () => {
-    U.$("#app").innerHTML = `<div class="ingreso solo"><div class="ingreso-panel"><div class="ingreso-caja centro conectando">
-      <img src="assets/escudo-claro.png" alt="" class="ingreso-mini"><span class="giro" aria-hidden="true"></span>
-      <p class="ceja">Panel de asociados</p><h1>Conectando…</h1><p class="sub">Abriendo la nube del club.</p></div></div></div>`;
+    if (U.$("#app .carga:not(.carga-error)")) return; // ya está a la vista: no reiniciar la animación
+    clearInterval(relojCarga);
+    U.$("#app").innerHTML = marcoCarga(`${escudoCarga(false)}
+      <p class="carga-club">La Oficina<span>Fútbol Club</span></p>
+      <div class="carga-linea" aria-hidden="true"><i></i></div>
+      <p class="carga-msg" role="status" aria-live="polite"><span>${MENSAJES_CARGA[0]}</span></p>`);
+    let k = 0;
+    relojCarga = setInterval(() => {
+      const el = U.$("#app .carga-msg");
+      if (!el) return clearInterval(relojCarga);
+      if (k >= MENSAJES_CARGA.length - 1) return clearInterval(relojCarga);
+      el.innerHTML = `<span>${MENSAJES_CARGA[++k]}</span>`;
+    }, 1700);
   };
   P.sinConexion = () => {
-    U.$("#app").innerHTML = `<div class="ingreso solo"><div class="ingreso-panel"><div class="ingreso-caja centro">
-      <img src="assets/escudo-claro.png" alt="" class="ingreso-mini">
-      <p class="ceja">Sin conexión</p><h1>No se pudo abrir el panel</h1>
-      <p class="sub">La primera vez que entras en un celular hace falta internet. Revisa tu señal y vuelve a intentar.</p>
-      <button class="btn btn-rojo btn-bloque" data-reintentar>${ico("refresh")}<span>Reintentar</span></button>
-      <a class="volver" href="#/">${ico("chevL")} Volver a la web</a></div></div></div>`;
+    clearInterval(relojCarga);
+    U.$("#app").innerHTML = marcoCarga(`${escudoCarga(true)}
+      <p class="carga-club">Sin conexión<span>No se pudo abrir el panel</span></p>
+      <p class="carga-texto">La primera vez que entras en un celular hace falta internet. Revisa tu señal y vuelve a intentar.</p>
+      <div class="carga-botones"><button class="btn btn-rojo" data-reintentar>${ico("refresh")}<span>Reintentar</span></button>
+      <a class="btn btn-fantasma" href="#/">${ico("chevL")}<span>Volver a la web</span></a></div>`, "carga-error");
     U.$("#app").onclick = e => { if (e.target.closest("[data-reintentar]")) LO.enrutar(); };
   };
 
@@ -121,10 +140,11 @@
   let shell = null, seccionActual = null, paramActual = null;
   const NAV = [
     { id: "inicio", t: "Inicio", ico: "home" },
-    { id: "asistencia", t: "Asistencia", ico: "clipboard" },
+    { id: "asistencia", t: "Asistencia", corto: "Lista", ico: "clipboard" },
     { id: "rifas", t: "Rifas", ico: "ticket" },
-    { id: "reglamento", t: "Reglamento", ico: "book" },
-    { id: "asociados", t: "Asociados", ico: "users", admin: true },
+    { id: "tesoreria", t: "Tesorería", corto: "Caja", ico: "wallet", admin: true },
+    { id: "reglamento", t: "Reglamento", corto: "Normas", ico: "book" },
+    { id: "asociados", t: "Asociados", corto: "Socios", ico: "users", admin: true },
     { id: "ajustes", t: "Ajustes", ico: "sliders", admin: true }
   ];
   const SECCION_NAV = { lista: "asistencia", talonario: "rifas", sorteo: "rifas", acta: "rifas" };
@@ -151,7 +171,7 @@
           </header>
           <main id="vista" class="vista" tabindex="-1"></main>
         </div>
-        <nav class="tabbar">${items.filter(n => n.id !== "ajustes").map(n => `<a href="#/panel/${n.id}" data-nav="${n.id}">${ico(n.ico)}<span>${n.t}</span></a>`).join("")}${admin ? `<a href="#/panel/ajustes" data-nav="ajustes">${ico("sliders")}<span>Ajustes</span></a>` : ""}</nav>
+        <nav class="tabbar">${items.map(n => `<a href="#/panel/${n.id}" data-nav="${n.id}" aria-label="${n.t}">${ico(n.ico)}<span>${items.length > 5 && n.corto ? n.corto : n.t}</span></a>`).join("")}</nav>
       </div>`;
     U.$("#app").onclick = async e => {
       if (e.target.closest("[data-salir]")) {
@@ -166,7 +186,7 @@
     if (!u) return P.login();
     if (u.debeCambiar) return cambioObligatorio(u);
     if (!LO.vistas[seccion]) seccion = "inicio";
-    if (["asociados", "ajustes"].includes(seccion) && u.rol !== "admin") seccion = "inicio";
+    if (["asociados", "ajustes", "tesoreria"].includes(seccion) && u.rol !== "admin") seccion = "inicio";
     if (shell !== u.id + Store.modo || !U.$("#vista")) pintarShell(u);
     const navId = SECCION_NAV[seccion] || seccion;
     U.$$("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === navId));
@@ -216,7 +236,7 @@
           <div class="kpis kpis-3">
             <div class="kpi"><span>Asistencia de ${U.MESES[+ym.slice(5) - 1]}</span><b>${prom ?? "—"}${prom != null ? "%" : ""}</b><small>${js.length} jornadas · ${asoc.length} activos</small></div>
             <div class="kpi"><span>Rifa en curso</span><b>${sr ? `${sr.vendidos}<small> / ${sr.total}</small>` : "—"}</b><small>${rifa ? esc(rifa.titulo) : "Sin rifa abierta"}</small></div>
-            <div class="kpi kpi-ok"><span>En caja (rifas)</span><b>${U.solesCorto(LO.Rifa.totalCampus())}</b><small>${sr ? `${U.solesCorto(sr.porRendir)} por rendir` : "custodia del tesorero"}</small></div>
+            <a class="kpi kpi-ok kpi-enlace" href="#/panel/tesoreria"><span>En caja del club</span><b>${U.solesCorto(LO.Tes ? LO.Tes.saldo() : LO.Rifa.totalCampus())}</b><small>Tesorería + rifas${sr && sr.porRendir ? ` · ${U.solesCorto(sr.porRendir)} por rendir` : ""}</small></a>
           </div>
         </div>
         <div class="rejilla-2">

@@ -131,10 +131,14 @@ LO.ASOCIADOS = [
 
 /* ---------- Eventos del club (la portada muestra el próximo con su cuenta regresiva) ----------
    fecha "AAAA-MM-DD"; hora "HH:MM" opcional (hora de Perú). Sin hora, el reloj llega a cero
-   al empezar el día y ese día muestra "¡Es hoy!". */
+   al empezar el día y ese día muestra "¡Es hoy!".
+   Los sorteos ahora son RIFAS DEL PANEL (Rifas → Editar → "Anunciar en la página web"): el panel
+   publica publico/eventos y la web muestra eso. Un evento con deRifa: true solo se usa mientras
+   ese documento no exista (o sin conexión); el primer administrador que entra lo pasa al panel. */
 LO.EVENTOS = [
   { id: "sorteo-ps5-2027", t: "Gran sorteo de una PS5", corto: "Sorteo PS5", fecha: "2027-01-30", hora: "", lugar: "Yurimaguas",
     d: "El club sortea una consola PS5. Compra tu ticket con Yape en la página del sorteo o pídeselo a cualquier asociado.", premio: "ps5",
+    premioNombre: "Consola PS5", deRifa: true,
     pagina: "sorteo.html" } // con "pagina", la portada muestra el botón "Ver sorteo" (abre en otra pestaña)
 ];
 

@@ -108,7 +108,12 @@
     list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
     grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
     play: '<path d="m5 3 14 9-14 9z"/>',
-    refresh: '<path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>'
+    refresh: '<path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
+    wallet: '<path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4h4"/>',
+    ban: '<circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/>',
+    subir: '<path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+    bajar: '<path d="m3 7 6 6 4-4 8 8"/><path d="M21 10v7h-7"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>'
   };
   LO.ico = (n, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ""}</svg>`;
 
@@ -147,7 +152,8 @@
     const d = {
       v: VERSION, creado: new Date().toISOString(),
       club: { metaCampus: 100000, cuotaRifa: 20, precioRifa: 5 },
-      usuarios: [], asociados: semillaAsociados(), jornadas: [], rifas: [], bitacora: [], solicitudes: []
+      usuarios: [], asociados: semillaAsociados(), jornadas: [], rifas: [], bitacora: [], solicitudes: [],
+      tesoreria: { movs: [] }
     };
     d.semillaVista = Object.fromEntries((LO.ASOCIADOS || []).map(x => [x.id, vistaDe(x)]));
     return d;
@@ -158,6 +164,7 @@
     const base = LO.vacio();
     d.club = Object.assign({}, base.club, d.club || {});
     ["usuarios", "asociados", "jornadas", "rifas", "bitacora"].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
+    if (!d.tesoreria || !Array.isArray(d.tesoreria.movs)) d.tesoreria = { movs: [] };
     if (!(d.v >= 2)) {
       // datos de la primera semana (solo la Junta): la lista real los reemplaza conservando ids
       const clave = n => U.normal(n).replace(/[^a-z]/g, "");
@@ -213,7 +220,7 @@
 
   /* ---------------- sesión (Firebase Authentication, en js/nube.js) ---------------- */
   // el módulo de la nube (y el SDK de Firebase) se descarga solo al entrar al panel
-  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=11", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
+  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=12", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
   const Auth = LO.Auth = {
     usuario() { return (LO.Nube && LO.Nube.perfil) || null; },
     esAdmin() { const u = this.usuario(); return !!u && u.rol === "admin"; },

@@ -14,7 +14,16 @@
 
   const R = LO.Rifa = {};
   R.lista = () => Store.data.rifas.slice().sort((a, b) => b.mes.localeCompare(a.mes) || b.creado.localeCompare(a.creado));
-  R.activa = () => R.lista().find(r => r.estado === "abierta") || R.lista()[0] || null;
+  R.cancelada = r => !!r && r.estado === "cancelada";
+  // cancelada o ya sorteada: no se vende ni se cambia la numeración
+  R.cerrada = r => !!r && (!!r.sorteo || R.cancelada(r));
+  R.activa = () => { const l = R.lista().filter(r => !R.cancelada(r)); return l.find(r => r.estado === "abierta") || l[0] || null; };
+  // ¿sale en la página web? (Próximo evento y botón "Ver sorteo")
+  R.enWeb = r => !!(r.anuncio && r.anuncio.activo) && !R.cerrada(r);
+  // lo que se publica en publico/eventos (y lo que ve al instante un administrador al volver a la web)
+  R.eventosWeb = (rifas = Store.data.rifas) => (rifas || []).filter(R.enWeb).map(r => ({
+    id: r.evento || "rifa-" + r.id, rifa: r.id, t: r.titulo, corto: r.anuncio.corto || "", fecha: r.fechaSorteo, hora: r.anuncio.hora || "",
+    lugar: r.anuncio.lugar || "", d: r.anuncio.d || "", premio: r.anuncio.arte || "", pagina: r.anuncio.pagina ? "sorteo.html" : "" }));
   R.vendedor = (r, n) => { const e = Object.entries(r.talonarios).find(([, t]) => n >= t.desde && n <= t.hasta); return e ? e[0] : null; };
   R.ultimo = r => Math.max(0, ...Object.values(r.talonarios).map(t => t.hasta), r.web ? r.web.hasta : 0);
   R.digitos = r => String(R.ultimo(r)).length;
@@ -31,7 +40,7 @@
   };
   R.vendidosEn = (r, d, h) => Object.keys(r.numeros).map(Number).filter(n => n >= d && n <= h).sort((a, b) => a - b);
   // rifas en las que el asociado tiene talonario: primero las que siguen en venta
-  R.deAsociado = aid => R.lista().filter(r => r.talonarios[aid]).sort((a, b) => (!!a.sorteo - !!b.sorteo));
+  R.deAsociado = aid => R.lista().filter(r => r.talonarios[aid]).sort((a, b) => (R.cancelada(a) - R.cancelada(b)) || (!!a.sorteo - !!b.sorteo));
   R.nombreVendedor = (r, id, n, corto) => { const v = Store.asociado(id); return v ? (corto ? U.nombreCorto(v.nombre) : v.nombre) : R.esWeb(r, n) ? "Página web" : "—"; };
   R.resumen = r => {
     const c = { V: 0, C: 0, R: 0 };
@@ -45,7 +54,30 @@
     const asignados = t.hasta - t.desde + 1, vendidos = c.V + c.C + c.R;
     return { id, a: Store.asociado(id), t, asignados, vendidos, pct: Math.round(100 * vendidos / asignados), ...c, porCobrar: c.V * r.precio, porRendir: c.C * r.precio, rendido: c.R * r.precio };
   }).filter(x => x.a).sort((x, y) => y.vendidos - x.vendidos || x.a.nombre.localeCompare(y.a.nombre, "es"));
-  R.totalCampus = () => Store.data.rifas.reduce((s, r) => s + R.resumen(r).caja, 0);
+  // lo que está en caja del tesorero por rifas (una rifa cancelada no suma: ese dinero se devuelve)
+  R.totalCampus = () => Store.data.rifas.filter(r => !R.cancelada(r)).reduce((s, r) => s + R.resumen(r).caja, 0);
+
+  /* Eventos que nacieron en la web antes de existir en el panel (LO.EVENTOS con deRifa): el primer
+     administrador que entra los convierte en rifas, una sola vez (club.importados). Así se editan,
+     cancelan o eliminan desde Rifas y la web los sigue. */
+  R.importarEventos = () => {
+    const d = Store.data, c = d.club;
+    if (!Array.isArray(c.importados)) c.importados = [];
+    let cambio = false;
+    (LO.EVENTOS || []).filter(ev => ev.deRifa && !c.importados.includes(ev.id)).forEach(ev => {
+      c.importados.push(ev.id); cambio = true;
+      if (d.rifas.some(r => r.evento === ev.id)) return;
+      d.rifas.push({
+        id: U.uid(), titulo: ev.t, mes: ev.fecha.slice(0, 7), fechaSorteo: ev.fecha,
+        precio: (LO.SORTEO && LO.SORTEO.precio) || c.precioRifa || 5, porAsociado: c.cuotaRifa || 20,
+        premios: [{ id: U.uid(), nombre: ev.premioNombre || ev.t, valor: 0 }],
+        talonarios: {}, numeros: {}, sorteo: null, estado: "abierta", creado: new Date().toISOString(), evento: ev.id,
+        anuncio: { activo: true, pagina: !!ev.pagina, corto: ev.corto || "", lugar: ev.lugar || "", hora: ev.hora || "", d: ev.d || "", arte: ev.premio || "" }
+      });
+      Store.registrar(`Pasó a Rifas el "${ev.t}" (antes solo estaba en la página web)`);
+    });
+    return cambio;
+  };
 
   const diasPara = f => U.diasEntre(U.hoy(), f);
   const cuentaRegresiva = f => { const d = diasPara(f); return d > 1 ? `Faltan ${d} días` : d === 1 ? "Es mañana" : d === 0 ? "Es hoy" : `Fue hace ${-d} días`; };
@@ -77,6 +109,7 @@
     const ym = U.mesActual();
     const [y, m] = ym.split("-").map(Number);
     const base = r || { titulo: `Rifa de ${U.mesLabel(ym).toLowerCase()}`, mes: ym, precio: c.precioRifa || 5, porAsociado: c.cuotaRifa || 20, fechaSorteo: U.toISO(new Date(y, m, 0)), premios: [{ id: U.uid(), nombre: "", valor: "" }] };
+    const an = Object.assign({ activo: false, pagina: false, corto: "", lugar: "Yurimaguas", hora: "", d: "", arte: "" }, base.anuncio || {});
     const filaPremio = (p, i) => `<div class="premio-fila" data-pid="${p.id}"><span class="lugar">${i + 1}°</span><input class="pr-nom" placeholder="Producto (ej.: canasta, balón, parrillada)" value="${esc(p.nombre)}"><input class="pr-val" type="number" min="0" step="1" placeholder="Valor S/" value="${esc(p.valor)}"><button class="btn-icono" data-quitar aria-label="Quitar premio">${ico("trash")}</button></div>`;
     const res = await LO.modal({
       titulo: nueva ? "Nueva rifa" : "Editar rifa",
@@ -90,6 +123,18 @@
         <div class="col-2"><p class="etiqueta">Premios <small>(el 1° es el premio mayor y se sortea al final)</small></p>
           <div id="premios">${base.premios.map(filaPremio).join("")}</div>
           <button type="button" class="btn btn-suave btn-sm" data-agregar>${ico("plus")}<span>Agregar premio</span></button></div>
+        <div class="col-2 web-op">
+          <label class="interruptor ${an.activo ? "on" : ""}"><input type="checkbox" name="anunciar" ${an.activo ? "checked" : ""}><span>${ico("world")} Anunciar en la página web</span></label>
+          <p class="mini">Sale en "Próximo evento" de laoficinafc.org.pe con su cuenta regresiva. Si la cancelas, la sorteas o la eliminas, desaparece de la web.</p>
+          <div class="form-grid anuncio-campos" data-anuncio ${an.activo ? "" : "hidden"}>
+            <label class="campo col-2"><span>Texto para la web</span><textarea name="an_d" rows="2" maxlength="240" placeholder="Ej.: El club sortea una consola. Compra tu ticket con Yape o pídeselo a cualquier asociado.">${esc(an.d)}</textarea></label>
+            <label class="campo"><span>Lugar</span><input name="an_lugar" maxlength="60" value="${esc(an.lugar)}"></label>
+            <label class="campo"><span>Hora del sorteo <small>(opcional)</small></span><input type="time" name="an_hora" value="${esc(an.hora)}"></label>
+            <label class="campo"><span>Sello corto</span><input name="an_corto" maxlength="18" value="${esc(an.corto)}" placeholder="Ej.: Sorteo PS5"></label>
+            <label class="campo"><span>Dibujo del premio</span><select name="an_arte"><option value="" ${an.arte ? "" : "selected"}>Trofeo</option><option value="ps5" ${an.arte === "ps5" ? "selected" : ""}>Consola de videojuegos</option></select></label>
+            <label class="check col-2"><input type="checkbox" name="an_pagina" ${an.pagina ? "checked" : ""}><span>Con botón "Ver sorteo": abre laoficinafc.org.pe/sorteo, la página para comprar con Yape (una sola rifa a la vez)</span></label>
+          </div>
+        </div>
         ${nueva ? `<div class="col-2 repartir-op"><label class="interruptor on"><input type="checkbox" name="repartir" checked><span>${ico("ticket")} Repartir ya los talonarios</span></label>
           <p class="mini" data-repartir-txt></p></div>` : `<p class="mini col-2">La cantidad por asociado solo se usa como sugerencia al entregar talonarios nuevos. La numeración de cada asociado se cambia en su fila de "Talonarios por asociado".</p>`}
       </form>`,
@@ -102,6 +147,8 @@
         const cuota = m.querySelector("[name=cuota]"), rep = m.querySelector("[name=repartir]"), txt = m.querySelector("[data-repartir-txt]");
         const explicar = () => { if (!rep) return; rep.closest(".interruptor").classList.toggle("on", rep.checked); txt.innerHTML = rep.checked ? `Cada uno de los <b>${Store.activos().length}</b> asociados activos recibe <b>${esc(cuota.value)}</b> números, en orden alfabético. Después puedes cambiar la numeración de cualquiera.` : "La rifa se crea sin talonarios: tú asignas la numeración de cada asociado desde \"Talonarios por asociado\"."; };
         if (rep) { cuota.oninput = rep.onchange = explicar; explicar(); }
+        const anun = m.querySelector("[name=anunciar]");
+        anun.onchange = () => { anun.closest(".interruptor").classList.toggle("on", anun.checked); m.querySelector("[data-anuncio]").hidden = !anun.checked; };
       },
       acciones: [{ t: "Cancelar", v: null, clase: "btn-suave" }, {
         t: nueva ? "Crear rifa" : "Guardar cambios",
@@ -111,24 +158,35 @@
           fechaSorteo: m.querySelector("[name=fecha]").value || base.fechaSorteo, precio: Math.max(0.5, +m.querySelector("[name=precio]").value || 5),
           porAsociado: Math.max(1, Math.min(500, Math.round(+m.querySelector("[name=cuota]").value || 20))),
           premios: [...m.querySelectorAll(".premio-fila")].map(f => ({ id: f.dataset.pid, nombre: f.querySelector(".pr-nom").value.trim(), valor: +f.querySelector(".pr-val").value || 0 })).filter(p => p.nombre),
-          repartir: !!(m.querySelector("[name=repartir]") || {}).checked
+          repartir: !!(m.querySelector("[name=repartir]") || {}).checked,
+          anuncio: { activo: m.querySelector("[name=anunciar]").checked, d: m.querySelector("[name=an_d]").value.trim(), lugar: m.querySelector("[name=an_lugar]").value.trim(),
+            hora: m.querySelector("[name=an_hora]").value, corto: m.querySelector("[name=an_corto]").value.trim(), arte: m.querySelector("[name=an_arte]").value,
+            pagina: m.querySelector("[name=an_pagina]").checked }
         })
       }]
     });
     if (!res) return;
+    // la página del sorteo (laoficinafc.org.pe/sorteo) muestra una sola rifa
+    const conPagina = res.anuncio.activo && res.anuncio.pagina;
+    const quitarPagina = propia => Store.data.rifas.forEach(x => { if (x !== propia && x.anuncio && x.anuncio.pagina) x.anuncio.pagina = false; });
     if (nueva) {
       const { repartir, ...datos } = res;
       const rifa = { id: U.uid(), ...datos, talonarios: {}, numeros: {}, sorteo: null, estado: "abierta", creado: new Date().toISOString() };
       if (repartir) Store.activos().forEach((a, i) => { rifa.talonarios[a.id] = { desde: i * res.porAsociado + 1, hasta: (i + 1) * res.porAsociado }; });
       Store.data.rifas.forEach(x => { if (x.estado === "abierta" && x.sorteo) x.estado = "cerrada"; });
+      if (conPagina) quitarPagina(rifa);
       Store.data.rifas.push(rifa);
-      Store.registrar(`Creó la ${rifa.titulo} (${Object.keys(rifa.talonarios).length} talonarios)`);
+      Store.registrar(`Creó la ${rifa.titulo} (${Object.keys(rifa.talonarios).length} talonarios)${res.anuncio.activo ? " y la anunció en la web" : ""}`);
       seleccion = rifa.id;
       Store.guardar();
       LO.toast(repartir ? "Rifa creada y talonarios repartidos" : "Rifa creada: asigna la numeración de cada asociado");
     } else {
-      Object.assign(r, { titulo: res.titulo, mes: res.mes, fechaSorteo: res.fechaSorteo, precio: res.precio, premios: res.premios, porAsociado: res.porAsociado });
-      Store.registrar(`Editó la ${r.titulo}`); Store.guardar(); LO.toast("Rifa actualizada");
+      const antes = R.enWeb(r);
+      if (conPagina) quitarPagina(r);
+      Object.assign(r, { titulo: res.titulo, mes: res.mes, fechaSorteo: res.fechaSorteo, precio: res.precio, premios: res.premios, porAsociado: res.porAsociado, anuncio: res.anuncio });
+      const ahora = R.enWeb(r);
+      Store.registrar(`Editó la rifa "${r.titulo}"${antes !== ahora ? (ahora ? " (ahora se anuncia en la web)" : " (ya no se anuncia en la web)") : ""}`); Store.guardar();
+      LO.toast(antes !== ahora ? (ahora ? "Rifa actualizada: ya se anuncia en la página web" : "Rifa actualizada: se quitó de la página web") : "Rifa actualizada");
     }
   }
 
@@ -145,6 +203,7 @@
   /* numeración a mano: asignar un talonario (aid vacío) o cambiar/quitar el de un asociado */
   async function editarTalonario(r, aid) {
     if (r.sorteo) return LO.toast("La rifa ya se sorteó: su numeración no se puede cambiar", "error");
+    if (R.cancelada(r)) return LO.toast("La rifa está cancelada: reactívala para cambiar la numeración", "error");
     const nuevo = !aid || !r.talonarios[aid];
     const sin = Store.data.asociados.filter(a => !r.talonarios[a.id]).sort((a, b) => (b.activo - a.activo) || a.nombre.localeCompare(b.nombre, "es"));
     if (nuevo && !sin.length) return LO.toast("Todos los asociados ya tienen talonario en esta rifa");
@@ -207,6 +266,59 @@
     LO.toast(nuevo ? "Talonario asignado" : "Numeración actualizada");
   }
 
+  /* ---------------- cancelar, reactivar y eliminar ---------------- */
+  const quien = () => (Auth.usuario() || {}).usuario || "";
+  async function cancelarRifa(r) {
+    const s = R.resumen(r);
+    const res = await LO.modal({
+      titulo: "Cancelar rifa",
+      html: `<p class="texto-modal">La rifa <b>${esc(r.titulo)}</b> quedará cancelada: no se podrá vender ni sortear${R.enWeb(r) ? ", <b>desaparece de la página web</b> (Próximo evento y botón Ver sorteo)" : ""}${r.web && r.web.activa ? " y se cierra su venta por la web" : ""}. Sus talonarios y ventas se conservan como constancia, y puedes reactivarla después.</p>
+        ${s.vendidos ? `<p class="nota-regla">${ico("alert")}<span>Tiene ${s.vendidos} ${s.vendidos === 1 ? "número vendido" : "números vendidos"} (${U.soles(s.recaudado)} cobrados). Coordina la devolución con los compradores.</span></p>` : ""}
+        <label class="campo"><span>Motivo <small>(queda en la bitácora)</small></span><input name="motivo" maxlength="140" placeholder="Ej.: no se llegó a la meta de ventas"></label>`,
+      acciones: [{ t: "Volver", v: null, clase: "btn-suave" }, { t: `${ico("ban")}<span>Sí, cancelar la rifa</span>`, v: m => ({ motivo: m.querySelector("[name=motivo]").value.trim() }) }]
+    });
+    if (!res) return;
+    const estabaEnWeb = R.enWeb(r);
+    r.estado = "cancelada";
+    r.cancelada = { f: new Date().toISOString(), motivo: res.motivo, por: quien() };
+    if (r.web) r.web.activa = false;
+    Store.registrar(`Canceló la rifa "${r.titulo}"${res.motivo ? ` (motivo: ${res.motivo})` : ""}`);
+    Store.guardar();
+    LO.toast(estabaEnWeb ? "Rifa cancelada: ya no aparece en la página web" : "Rifa cancelada");
+  }
+  async function reactivarRifa(r) {
+    if (!(await LO.confirmar("Reactivar rifa", `La rifa <b>${esc(r.titulo)}</b> vuelve a estar en venta${r.anuncio && r.anuncio.activo && !r.sorteo ? " y reaparece en la página web" : ""}.${r.web ? " La venta por la web queda pausada: reanúdala desde su tarjeta si hace falta." : ""}`, "Reactivar", "btn-verde"))) return;
+    r.estado = r.sorteo ? "cerrada" : "abierta";
+    delete r.cancelada;
+    Store.registrar(`Reactivó la rifa "${r.titulo}"`); Store.guardar(); LO.toast("Rifa reactivada");
+  }
+  async function eliminarRifa(r) {
+    const s = R.resumen(r);
+    const sols = (Store.data.solicitudes || []).filter(x => x.rifa === r.id);
+    const pesado = s.vendidos > 0 || sols.length > 0 || !!r.sorteo;
+    const lleva = [Object.keys(r.talonarios).length ? "sus talonarios" : "", s.vendidos ? `<b>${s.vendidos} ${s.vendidos === 1 ? "número vendido" : "números vendidos"}</b>` : "", sols.length ? `${sols.length} ${sols.length === 1 ? "solicitud" : "solicitudes"} de la página web` : "", r.sorteo ? "el acta del sorteo" : ""].filter(Boolean);
+    const ok = await LO.modal({
+      titulo: "Eliminar rifa",
+      html: `<p class="texto-modal">Se borrará la rifa <b>${esc(r.titulo)}</b>${lleva.length ? " con " + lleva.join(", ").replace(/, ([^,]*)$/, " y $1") : ""}${R.enWeb(r) ? ". También desaparece de la página web" : ""}. <b>No se puede deshacer.</b></p>
+        ${pesado ? `<p class="nota-regla">${ico("alert")}<span>Si hubo ventas reales, es mejor <b>Cancelar rifa</b>: deja constancia para las devoluciones. Para borrarla igual, escribe <b>ELIMINAR</b>.</span></p>
+          <label class="campo"><input name="conf" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ELIMINAR" aria-label="Escribe ELIMINAR para confirmar"></label>` : `<p class="mini">Úsalo para rifas de prueba o creadas por error.</p>`}`,
+      acciones: [{ t: "Volver", v: null, clase: "btn-suave" }, {
+        t: `${ico("trash")}<span>Eliminar para siempre</span>`,
+        antes: m => { if (pesado && m.querySelector("[name=conf]").value.trim().toUpperCase() !== "ELIMINAR") { LO.toast("Escribe ELIMINAR para confirmar", "error"); return false; } },
+        v: true
+      }]
+    });
+    if (!ok) return;
+    Store.data.rifas = Store.data.rifas.filter(x => x.id !== r.id);
+    Store.data.solicitudes = (Store.data.solicitudes || []).filter(x => x.rifa !== r.id);
+    sols.forEach(x => LO.Nube && LO.Nube.borrarSolicitud(x.id).catch(e => console.warn(e)));
+    if (seleccion === r.id) seleccion = null;
+    Store.registrar(`Eliminó la rifa "${r.titulo}"${s.vendidos ? ` (tenía ${s.vendidos} números vendidos)` : ""}`);
+    Store.guardar();
+    LO.toast("Rifa eliminada");
+    if (location.hash !== "#/panel/rifas") LO.ir("#/panel/rifas");
+  }
+
   async function rendir(r, fila) {
     if (!fila.C) return LO.toast(`${U.primerNombre(fila.a.nombre)} no tiene dinero cobrado por rendir`, "error");
     const ok = await LO.confirmar("Registrar rendición al tesorero", `${esc(fila.a.nombre)} entrega <b>${U.soles(fila.porRendir)}</b> por ${fila.C} número${fila.C > 1 ? "s" : ""} cobrado${fila.C > 1 ? "s" : ""}. Quedarán como rendidos (norma 11: el tesorero custodia el dinero).`, "Registrar rendición", "btn-verde");
@@ -236,8 +348,10 @@
       cont.onclick = e => { if (e.target.closest("[data-nueva]")) editarRifa(); };
       return;
     }
-    const r = lista.find(x => x.id === seleccion) || R.activa();
+    const r = lista.find(x => x.id === seleccion) || R.activa() || lista[0];
     seleccion = r.id;
+    const cerrada = R.cerrada(r), cancelada = R.cancelada(r);
+    const estado = cancelada ? ["cancelada", "Cancelada"] : r.sorteo ? ["cerrada", "Sorteada"] : ["abierta", "En venta"];
     const s = R.resumen(r);
     const filas = R.porAsociado(r);
     const sinTalonario = Store.activos().filter(a => !r.talonarios[a.id]).length;
@@ -247,20 +361,25 @@
       <div class="vista-cab">
         <div><p class="ceja">Recaudación</p><h1>Rifas</h1></div>
         <div class="acciones-cab">
-          ${lista.length > 1 ? `<select class="select" data-sel>${lista.map(x => `<option value="${x.id}" ${x.id === r.id ? "selected" : ""}>${esc(x.titulo)}${x.sorteo ? " · sorteada" : ""}</option>`).join("")}</select>` : ""}
+          ${lista.length > 1 ? `<select class="select" data-sel aria-label="Elegir rifa">${lista.map(x => `<option value="${x.id}" ${x.id === r.id ? "selected" : ""}>${esc(x.titulo)}${R.cancelada(x) ? " · cancelada" : x.sorteo ? " · sorteada" : ""}</option>`).join("")}</select>` : ""}
           <button class="btn btn-suave" data-nueva>${ico("plus")}<span>Nueva rifa</span></button>
         </div>
       </div>
-      <section class="rifa-hero">
+      <section class="rifa-hero ${cancelada ? "rh-cancelada" : ""}">
         <div class="rh-info">
-          <span class="etiqueta-estado ${r.sorteo ? "cerrada" : "abierta"}">${r.sorteo ? "Sorteada" : "En venta"}</span>
+          <div class="rh-etiquetas"><span class="etiqueta-estado ${estado[0]}">${estado[1]}</span>${R.enWeb(r) ? `<a class="etiqueta-estado web" href="${r.anuncio.pagina ? "sorteo.html" : "./#eventos"}" target="_blank" rel="noopener" title="Abrir en la página web">${ico("world")}En la página web</a>` : ""}</div>
           <h2>${esc(r.titulo)}</h2>
-          <p>${U.cap(U.fechaLarga(r.fechaSorteo))} · <b>${r.sorteo ? "sorteo realizado" : cuentaRegresiva(r.fechaSorteo)}</b> · ${U.soles(r.precio)} por número</p>
+          <p>${U.cap(U.fechaLarga(r.fechaSorteo))} · <b>${cancelada ? "rifa cancelada" : r.sorteo ? "sorteo realizado" : cuentaRegresiva(r.fechaSorteo)}</b> · ${U.soles(r.precio)} por número</p>
+          ${cancelada ? `<p class="rh-motivo">${ico("ban")}<span>Cancelada el ${U.fechaNum((r.cancelada && r.cancelada.f ? r.cancelada.f : new Date().toISOString()).slice(0, 10))}${r.cancelada && r.cancelada.por ? ` por ${esc(r.cancelada.por)}` : ""}${r.cancelada && r.cancelada.motivo ? `. Motivo: ${esc(r.cancelada.motivo)}` : ""}. No sale en la página web ni suma a la meta del Campus.</span></p>` : ""}
           <ul class="premios-chips">${r.premios.map((p, i) => `<li><span>${i + 1}°</span>${esc(p.nombre)}${p.valor ? `<small>${U.solesCorto(p.valor)}</small>` : ""}</li>`).join("")}</ul>
           <div class="rh-acciones">
-            <a class="btn btn-rojo" href="#/panel/sorteo/${r.id}">${ico(r.sorteo ? "trophy" : "shuffle")}<span>${r.sorteo ? "Ver ganadores" : "Ir al sorteo en vivo"}</span></a>
+            ${cancelada ? `<button class="btn btn-verde" data-reactivar>${ico("refresh")}<span>Reactivar rifa</span></button>`
+              : `<a class="btn btn-rojo" href="#/panel/sorteo/${r.id}">${ico(r.sorteo ? "trophy" : "shuffle")}<span>${r.sorteo ? "Ver ganadores" : "Ir al sorteo en vivo"}</span></a>`}
             ${r.sorteo ? `<a class="btn btn-suave" href="#/panel/acta/${r.id}">${ico("printer")}<span>Acta del sorteo</span></a>` : ""}
-            <button class="btn btn-suave" data-editar>${ico("edit")}<span>Editar</span></button>
+            ${cancelada ? "" : `<button class="btn btn-suave" data-editar>${ico("edit")}<span>Editar</span></button>`}
+            <span class="rh-sep" aria-hidden="true"></span>
+            ${cerrada ? "" : `<button class="btn btn-suave" data-cancelar>${ico("ban")}<span>Cancelar rifa</span></button>`}
+            <button class="btn btn-rojo-suave" data-eliminar>${ico("trash")}<span>Eliminar</span></button>
           </div>
         </div>
         <div class="rh-anillo">${LO.Panel.anillo(s.total ? Math.round(100 * s.vendidos / s.total) : 0, `${s.vendidos}`, `de ${s.total} números`)}</div>
@@ -279,8 +398,8 @@
       <section class="tarjeta">
         <header class="tarjeta-cab"><h2>${ico("ticket")} Talonarios por asociado</h2>
           <div class="acciones-cab">
-            ${!r.sorteo && sinNinguno ? `<button class="btn btn-suave btn-sm" data-tal-asignar>${ico("edit")}<span>Asignar talonario</span></button>` : ""}
-            ${!r.sorteo && sinTalonario ? `<button class="btn btn-suave btn-sm" data-asignar>${ico("plus")}<span>Entregar a ${sinTalonario} sin talonario</span></button>` : ""}
+            ${!cerrada && sinNinguno ? `<button class="btn btn-suave btn-sm" data-tal-asignar>${ico("edit")}<span>Asignar talonario</span></button>` : ""}
+            ${!cerrada && sinTalonario ? `<button class="btn btn-suave btn-sm" data-asignar>${ico("plus")}<span>Entregar a ${sinTalonario} sin talonario</span></button>` : ""}
             <button class="btn btn-suave btn-sm" data-csv>${ico("download")}<span>Exportar a Excel</span></button>
           </div></header>
         <div class="tabla-scroll"><table class="tabla">
@@ -292,14 +411,17 @@
             <td class="num">${f.porCobrar ? U.soles(f.porCobrar) : "—"}</td>
             <td class="num">${f.porRendir ? `<b class="txt-info">${U.soles(f.porRendir)}</b>` : "—"}</td>
             <td class="num">${f.rendido ? U.soles(f.rendido) : "—"}</td>
-            <td class="acciones-fila">${r.sorteo ? "" : `<button class="btn-icono" data-tal-editar="${f.id}" title="Cambiar la numeración" aria-label="Cambiar la numeración de ${esc(U.nombreCorto(f.a.nombre))}">${ico("edit")}</button>`}<a class="btn btn-suave btn-sm" href="#/panel/talonario/${r.id}.${f.id}">${ico("ticket")}<span>Talonario</span></a>${f.C ? `<button class="btn btn-verde btn-sm" data-rendir="${f.id}">${ico("check")}<span>Rendición</span></button>` : ""}</td>
+            <td class="acciones-fila">${cerrada ? "" : `<button class="btn-icono" data-tal-editar="${f.id}" title="Cambiar la numeración" aria-label="Cambiar la numeración de ${esc(U.nombreCorto(f.a.nombre))}">${ico("edit")}</button>`}<a class="btn btn-suave btn-sm" href="#/panel/talonario/${r.id}.${f.id}">${ico("ticket")}<span>Talonario</span></a>${f.C ? `<button class="btn btn-verde btn-sm" data-rendir="${f.id}">${ico("check")}<span>Rendición</span></button>` : ""}</td>
           </tr>`).join("")}</tbody></table></div>
         <div class="leyenda"><span><i class="punto e-ok"></i>Rendido al tesorero</span><span><i class="punto e-info"></i>Cobrado, por rendir</span><span><i class="punto e-warn"></i>Vendido, por cobrar</span></div>
       </section>`;
     cont.onclick = e => {
       if (LO.VentaWeb && LO.VentaWeb.click(e, r)) return;
-      const b = e.target.closest("[data-nueva],[data-editar],[data-rendir],[data-asignar],[data-csv],[data-tal-asignar],[data-tal-editar]");
+      const b = e.target.closest("[data-nueva],[data-editar],[data-rendir],[data-asignar],[data-csv],[data-tal-asignar],[data-tal-editar],[data-cancelar],[data-reactivar],[data-eliminar]");
       if (!b) return;
+      if (b.dataset.cancelar !== undefined) return cancelarRifa(r);
+      if (b.dataset.reactivar !== undefined) return reactivarRifa(r);
+      if (b.dataset.eliminar !== undefined) return eliminarRifa(r);
       if (b.dataset.talAsignar !== undefined) return editarTalonario(r, null);
       if (b.dataset.talEditar) return editarTalonario(r, b.dataset.talEditar);
       if (b.dataset.nueva !== undefined) return editarRifa();
@@ -337,6 +459,7 @@
     const yo = Auth.usuario().asociadoId;
     if (!r || !a || !r.talonarios[aid]) { cont.innerHTML = `<div class="vacio">${ico("ticket")}<p>No encontré ese talonario.</p><a class="btn btn-suave" href="#/panel/rifas">Volver</a></div>`; return; }
     const puede = admin || aid === yo;
+    const cerrada = R.cerrada(r);
     const t = r.talonarios[aid];
     const fila = R.porAsociado(r).find(f => f.id === aid);
     const rank = R.porAsociado(r).findIndex(f => f.id === aid) + 1;
@@ -348,8 +471,9 @@
         <div>${admin ? `<a class="volver" href="#/panel/rifas/${r.id}">${ico("chevL")} Rifas</a>` : misRifas.length > 1 ? `<select class="select sel-mis-rifas" data-mis-rifas aria-label="Elegir rifa">${misRifas.map(x => `<option value="${x.id}" ${x.id === r.id ? "selected" : ""}>${esc(x.titulo)}${x.sorteo ? " · sorteada" : ""}</option>`).join("")}</select>` : `<p class="ceja">${esc(r.titulo)}</p>`}
           <h1>${aid === yo ? "Mi talonario" : "Talonario de " + esc(U.nombreCorto(a.nombre))}</h1>
           <p class="sub">Números ${R.fmt(r, t.desde)} al ${R.fmt(r, t.hasta)} · ${U.soles(r.precio)} cada uno · sorteo ${U.fechaLarga(r.fechaSorteo)}</p></div>
-        <div class="acciones-cab">${admin && !r.sorteo ? `<button class="btn btn-suave" data-tal-editar>${ico("edit")}<span>Cambiar numeración</span></button>` : ""}<button class="btn btn-suave" data-compartir>${ico("msg")}<span>Copiar avance para WhatsApp</span></button></div>
+        <div class="acciones-cab">${admin && !cerrada ? `<button class="btn btn-suave" data-tal-editar>${ico("edit")}<span>Cambiar numeración</span></button>` : ""}<button class="btn btn-suave" data-compartir>${ico("msg")}<span>Copiar avance para WhatsApp</span></button></div>
       </div>
+      ${R.cancelada(r) ? `<p class="aviso-cancelada">${ico("ban")}<span><b>Esta rifa fue cancelada</b>${r.cancelada && r.cancelada.motivo ? `: ${esc(r.cancelada.motivo)}` : ""}. Coordina con la Junta la devolución de lo que vendiste.</span></p>` : ""}
       <div class="kpis">
         <div class="kpi"><span>Vendidos</span><b>${fila.vendidos}<small> / ${fila.asignados}</small></b><small>${fila.pct}% de la cuota · puesto ${rank}</small></div>
         <div class="kpi kpi-warn"><span>Por cobrar</span><b>${U.soles(fila.porCobrar)}</b><small>${fila.V} números</small></div>
@@ -357,8 +481,8 @@
         <div class="kpi kpi-ok"><span>Rendido</span><b>${U.soles(fila.rendido)}</b><small>${fila.R} números</small></div>
       </div>
       <section class="tarjeta">
-        <header class="tarjeta-cab"><h2>${ico("ticket")} Números</h2><span class="mini">${puede && !r.sorteo ? "Toca un número para registrar la venta" : r.sorteo ? "Rifa sorteada: solo lectura" : ""}</span></header>
-        <div class="boletos">${nums.map(n => { const x = r.numeros[n]; const g = r.sorteo && r.sorteo.resultados.find(z => z.n === n); return `<button class="boleto ${x ? "bo-" + EST[x.s].c : ""} ${g ? "ganador" : ""}" data-n="${n}" ${puede && !r.sorteo ? "" : "disabled"}><span class="b-num">${R.fmt(r, n)}</span><span class="b-quien">${x ? esc(U.primerNombre(x.comprador) || "Vendido") : "Libre"}</span>${g ? ico("trophy") : ""}</button>`; }).join("")}</div>
+        <header class="tarjeta-cab"><h2>${ico("ticket")} Números</h2><span class="mini">${puede && !cerrada ? "Toca un número para registrar la venta" : R.cancelada(r) ? "Rifa cancelada: solo lectura" : r.sorteo ? "Rifa sorteada: solo lectura" : ""}</span></header>
+        <div class="boletos">${nums.map(n => { const x = r.numeros[n]; const g = r.sorteo && r.sorteo.resultados.find(z => z.n === n); return `<button class="boleto ${x ? "bo-" + EST[x.s].c : ""} ${g ? "ganador" : ""}" data-n="${n}" ${puede && !cerrada ? "" : "disabled"}><span class="b-num">${R.fmt(r, n)}</span><span class="b-quien">${x ? esc(U.primerNombre(x.comprador) || "Vendido") : "Libre"}</span>${g ? ico("trophy") : ""}</button>`; }).join("")}</div>
         <div class="leyenda"><span><i class="punto"></i>Libre</span>${Object.values(EST).map(e => `<span><i class="punto e-${e.c}"></i>${e.t}</span>`).join("")}</div>
       </section>`;
 
@@ -407,6 +531,7 @@
   LO.vistas.sorteo = (cont, rid) => {
     const r = Store.data.rifas.find(x => x.id === rid);
     if (!r) { cont.innerHTML = `<div class="vacio">${ico("ticket")}<p>No encontré esa rifa.</p></div>`; return; }
+    if (R.cancelada(r)) { cont.innerHTML = `<div class="vacio">${ico("ban")}<p>La rifa "${esc(r.titulo)}" está cancelada: no se puede sortear. Reactívala desde Rifas si hace falta.</p><a class="btn btn-suave" href="#/panel/rifas/${r.id}">Volver a Rifas</a></div>`; return; }
     const admin = Auth.esAdmin();
     let soloCobrados = r.sorteo ? r.sorteo.soloCobrados : false;
     const orden = r.premios.slice().reverse(); // del menor al premio mayor

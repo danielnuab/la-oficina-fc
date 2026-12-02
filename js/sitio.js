@@ -37,6 +37,13 @@
 
     // agenda: próximo evento con cuenta regresiva y cumpleañeros del mes
     LO.Agenda.pintarEventos(U.$("#eventos-cont"));
+    // lo que diga el panel (rifas anunciadas) manda sobre los eventos escritos en el código
+    const refrescarEventos = () => LO.Agenda.cargarEventos().then(ok => {
+      if (!ok) return;
+      LO.Agenda.pintarEventos(U.$("#eventos-cont"));
+      U.$$("#eventos-cont .rv").forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight) el.classList.add("in"); else LO.Agenda.observar && LO.Agenda.observar(el); });
+    });
+    refrescarEventos();
     LO.Agenda.pintarCumples(U.$("#cumples-cont"));
     LO.Agenda.cargarPublicos().then(ok => { if (ok) LO.Agenda.pintarCumples(U.$("#cumples-cont")); });
 
@@ -132,7 +139,7 @@
 
     // la última lista de convocados (la publica el panel al cerrar la lista)
     LO.Convocados.web(U.$("#convocados-web"));
-    LO.alVolverAlSitio = () => LO.Convocados.web(U.$("#convocados-web")).catch(() => {});
+    LO.alVolverAlSitio = () => Promise.all([LO.Convocados.web(U.$("#convocados-web")).catch(() => {}), refrescarEventos().catch(() => {})]);
 
     // datos del héroe
     const dias = U.diasEntre(LO.CLUB.fundacion, U.hoy());

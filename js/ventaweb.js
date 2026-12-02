@@ -22,7 +22,7 @@
   };
   W.solicitudes = (r, estado) => (Store.data.solicitudes || []).filter(s => s.rifa === r.id && (!estado || s.estado === estado));
   W.pendientes = () => (Store.data.solicitudes || []).filter(s => s.estado === "pendiente");
-  W.rifaWeb = () => Store.data.rifas.find(r => r.web && r.web.activa && !r.sorteo) || null;
+  W.rifaWeb = () => Store.data.rifas.find(r => r.web && r.web.activa && !r.sorteo && r.estado !== "cancelada") || null;
 
   const hace = iso => {
     const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -62,7 +62,7 @@
   W.tarjeta = r => {
     if (!Auth.esAdmin()) return "";
     if (!r.web) {
-      if (r.sorteo) return "";
+      if (r.sorteo || r.estado === "cancelada") return "";
       return `<section class="tarjeta vw">
         <header class="tarjeta-cab"><h2>${ico("world")} Venta por la página web</h2></header>
         <div class="vw-intro">
@@ -75,13 +75,14 @@
     const pend = W.solicitudes(r, "pendiente");
     const enRevision = pend.reduce((t, x) => t + x.cantidad, 0);
     const hist = W.solicitudes(r).filter(x => x.estado !== "pendiente");
-    const estado = r.sorteo ? ["Rifa sorteada", "cerrada"] : r.web.activa ? ["En venta", "abierta"] : ["Pausada", "cerrada"];
+    const fin = r.sorteo || r.estado === "cancelada";
+    const estado = r.estado === "cancelada" ? ["Rifa cancelada", "cancelada"] : r.sorteo ? ["Rifa sorteada", "cerrada"] : r.web.activa ? ["En venta", "abierta"] : ["Pausada", "cerrada"];
     return `<section class="tarjeta vw" id="venta-web">
       <header class="tarjeta-cab"><h2>${ico("world")} Venta por la página web</h2>
         <div class="acciones-cab">
           <span class="etiqueta-estado ${estado[1]}">${estado[0]}</span>
           <a class="btn btn-suave btn-sm" href="sorteo.html" target="_blank" rel="noopener">${ico("external")}<span>Ver página</span></a>
-          ${r.sorteo ? "" : `<button class="btn btn-suave btn-sm" data-vw="pausar">${ico(r.web.activa ? "x" : "play")}<span>${r.web.activa ? "Pausar" : "Reanudar"}</span></button>
+          ${fin ? "" : `<button class="btn btn-suave btn-sm" data-vw="pausar">${ico(r.web.activa ? "x" : "play")}<span>${r.web.activa ? "Pausar" : "Reanudar"}</span></button>
           <button class="btn btn-suave btn-sm" data-vw="ampliar">${ico("plus")}<span>Más números</span></button>`}
         </div></header>
       <div class="kpis vw-kpis">
@@ -120,6 +121,9 @@
     if (!cant) return;
     Store.data.rifas.forEach(x => { if (x !== r && x.web && x.web.activa) x.web.activa = false; }); // una sola rifa a la vez en la página
     r.web = { desde, hasta: desde + cant - 1, activa: true };
+    // la página del sorteo (y el botón "Ver sorteo" de la web) pasan a mostrar esta rifa
+    Store.data.rifas.forEach(x => { if (x !== r && x.anuncio) x.anuncio.pagina = false; });
+    r.anuncio = Object.assign({ corto: "", lugar: "Yurimaguas", hora: "", d: "", arte: "" }, r.anuncio || {}, { activo: true, pagina: true });
     Store.registrar(`Activó la venta web de la ${r.titulo} (números ${R.fmt(r, r.web.desde)} al ${R.fmt(r, r.web.hasta)})`);
     Store.guardar();
     LO.toast("Venta web activada: la página del sorteo ya muestra esta rifa");

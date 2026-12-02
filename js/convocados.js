@@ -237,8 +237,44 @@
 
   /* ---------------- web pública: la última lista cerrada, publicada por el panel en publico/convocados ---------------- */
   const locales = () => (Store.data.jornadas || []).filter(j => j.cerrada).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6)
-    .map(j => ({ id: j.id, fecha: j.fecha, tipo: j.tipo, gente: convocados(j).map(a => ({ nombre: a.nombre, dorsal: a.dorsal || "" })) }));
+    .map(j => ({ id: j.id, fecha: j.fecha, tipo: j.tipo, foto: !!j.fotoPub, gente: convocados(j).map(a => ({ nombre: a.nombre, dorsal: a.dorsal || "" })) }));
   let jornadas = [], actual = 0, blob = null;
+
+  /* foto oficial post partido de la jornada elegida (copia pública en publico/foto-{jornada}) */
+  const fotos = new Map();   // jornada → { img, tomada } (solo las encontradas)
+  let fotoVista = null;      // { j, d } de la foto que se está mostrando
+  const archivoFoto = j => `foto-post-partido-la-oficina-${j.fecha}.jpg`;
+  async function pintarFoto(sec, j, i) {
+    const caja = sec.querySelector(".cw-foto");
+    if (!caja) return;
+    fotoVista = null;
+    if (!j.foto) { caja.hidden = true; return; }
+    const marco = caja.querySelector(".cwf-marco"), im = marco.querySelector("img");
+    caja.hidden = false;
+    marco.classList.add("cargando");
+    let d = fotos.get(j.id);
+    if (!d) { d = await LO.Agenda.leerDoc("publico/foto-" + j.id); if (d && d.img) fotos.set(j.id, d); }
+    if (actual !== i) return;
+    if (!d || !d.img || !/^data:image\/jpeg;base64,/.test(d.img)) { caja.hidden = true; return; }
+    fotoVista = { j, d };
+    const t = d.tomada ? new Date(d.tomada) : null, f = U.parse(j.fecha);
+    caja.querySelector(".cwf-hora b").textContent = t && !isNaN(t) ? `${U.pad(t.getHours())}:${U.pad(t.getMinutes())}` : "—";
+    caja.querySelector(".cwf-fecha").textContent = `${U.cap(U.DIAS[f.getDay()])} ${f.getDate()} de ${U.MESES[f.getMonth()]}`;
+    im.onload = () => marco.classList.remove("cargando");
+    im.alt = `Foto oficial post partido de La Oficina FC, jornada del ${U.fechaLarga(j.fecha)}`;
+    im.src = d.img;
+    if (im.complete) marco.classList.remove("cargando");
+  }
+  const blobFoto = async d => (await fetch(d.img)).blob();
+  function visor(src, etiqueta) {
+    const v = document.createElement("div");
+    v.className = "cw-visor"; v.setAttribute("role", "dialog"); v.setAttribute("aria-label", etiqueta);
+    v.innerHTML = `<img src="${src}" alt=""><button class="btn-icono cw-cerrar" aria-label="Cerrar">${ico("x")}</button>`;
+    const cerrar = () => { v.remove(); removeEventListener("keydown", tecla); document.body.classList.remove("sin-scroll"); };
+    const tecla = ev => { if (ev.key === "Escape") cerrar(); };
+    v.addEventListener("click", cerrar); addEventListener("keydown", tecla);
+    document.body.append(v); document.body.classList.add("sin-scroll");
+  }
   async function web(sec) {
     if (!sec) return;
     // con sesión iniciada se usan los datos del panel (al instante); si no, lo publicado en la nube
@@ -270,13 +306,28 @@
       im.alt = `Lista de convocados del ${U.fechaLarga(j.fecha)}: ${j.gente.map(g => g.nombre).join(", ")}`;
       marco.classList.remove("cargando");
     };
+    const pintarTodo = i => Promise.all([pintar(i), pintarFoto(sec, jornadas[i], i)]);
 
     sec.querySelector(".cw-chips").innerHTML = jornadas.map((j, i) => `<button class="cw-chip" data-cw="${i}" aria-pressed="false">${esc(chip(j))}</button>`).join("");
     sec.querySelector(".cw-hist").hidden = jornadas.length < 2;
-    sec._pintar = pintar;
+    sec._pintar = pintarTodo;
     if (!sec._oyente && (sec._oyente = true)) sec.addEventListener("click", async e => {
       const c = e.target.closest("[data-cw]"); if (c) return sec._pintar(+c.dataset.cw);
       const j = jornadas[actual];
+      // foto post partido
+      if (e.target.closest("[data-cwf-ver]")) { if (fotoVista) visor(fotoVista.d.img, "Foto oficial post partido ampliada"); return; }
+      if (e.target.closest("[data-cwf-descargar]")) { if (fotoVista) U.descargar(archivoFoto(fotoVista.j), await blobFoto(fotoVista.d), "image/jpeg"); return; }
+      if (e.target.closest("[data-cwf-compartir]")) {
+        if (!fotoVista) return;
+        const fb = await blobFoto(fotoVista.d), ff = new File([fb], archivoFoto(fotoVista.j), { type: "image/jpeg" });
+        const texto = `Foto oficial post partido · ${U.cap(U.fechaLarga(fotoVista.j.fecha))} · ${LO.CLUB.corto}`;
+        if (navigator.canShare && navigator.canShare({ files: [ff] })) {
+          try { await navigator.share({ files: [ff], title: texto, text: texto }); return; } catch (er) { if (er && er.name === "AbortError") return; }
+        }
+        U.descargar(archivoFoto(fotoVista.j), fb, "image/jpeg");
+        LO.toast("Foto descargada: adjúntala en WhatsApp");
+        return;
+      }
       if (e.target.closest("[data-cw-descargar]")) { if (blob) U.descargar(nombreArchivo(j), blob, "image/png"); return; }
       if (e.target.closest("[data-cw-compartir]")) {
         if (!blob) return;
@@ -300,6 +351,6 @@
         document.body.append(v); document.body.classList.add("sin-scroll");
       }
     });
-    await pintar(0);
+    await pintarTodo(0);
   }
 })();

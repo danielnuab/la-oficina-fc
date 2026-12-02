@@ -105,16 +105,22 @@
     const reg = { img: datos.img, tomada: datos.tomada, jornada: j.id, por: (Auth.usuario() || {}).usuario || "", subida: new Date().toISOString() };
     cache.set(j.id, reg);
     j.foto = true; j.fotoHora = datos.hora;
+    if (enNube()) {
+      LO.Nube.fotoGuardar(j.id, reg).catch(e => { console.error(e); LO.toast("No se pudo subir la foto a la nube: " + (e.code === "permission-denied" ? "sin permiso" : e.message), "error"); });
+      // copia pública: la página web la muestra bajo la lista de convocados de esa jornada
+      j.fotoPub = true;
+      LO.Nube.fotoPublicar(j.id, publica(j, reg)).catch(e => console.warn(e));
+    }
     Store.registrar(`Subió la foto oficial de la jornada del ${U.fechaNum(j.fecha)}`);
     Store.guardar(true);
-    if (enNube()) LO.Nube.fotoGuardar(j.id, reg).catch(e => { console.error(e); LO.toast("No se pudo subir la foto a la nube: " + (e.code === "permission-denied" ? "sin permiso" : e.message), "error"); });
   }
+  const publica = (j, reg) => ({ img: reg.img, tomada: reg.tomada, jornada: j.id, fecha: j.fecha, tipo: j.tipo });
   function quitar(j) {
     cache.set(j.id, null);
-    j.foto = false; delete j.fotoHora;
+    j.foto = false; delete j.fotoHora; delete j.fotoPub;
     Store.registrar(`Quitó la foto oficial de la jornada del ${U.fechaNum(j.fecha)}`);
     Store.guardar(true);
-    if (enNube()) LO.Nube.fotoBorrar(j.id).catch(e => console.warn(e));
+    if (enNube()) { LO.Nube.fotoBorrar(j.id).catch(e => console.warn(e)); LO.Nube.fotoDespublicar(j.id).catch(e => console.warn(e)); }
   }
 
   const aBlob = async url => (await fetch(url)).blob();
@@ -205,7 +211,20 @@
       U.descargar(archivo(j), b, "image/jpeg"); LO.toast("Foto descargada: adjúntala en WhatsApp");
     },
     async descargar(j) { const d = await leer(j.id); if (d) { U.descargar(archivo(j), await aBlob(d.img), "image/jpeg"); LO.toast("Foto descargada"); } },
-    borrarDeJornada(jid) { cache.delete(jid); if (enNube()) LO.Nube.fotoBorrar(jid).catch(() => {}); },
+    borrarDeJornada(jid) { cache.delete(jid); if (enNube()) { LO.Nube.fotoBorrar(jid).catch(() => {}); LO.Nube.fotoDespublicar(jid).catch(() => {}); } },
+    // fotos subidas antes de que la web las mostrara: un administrador las publica al entrar (últimas 6 listas cerradas)
+    async publicarPendientes() {
+      if (!Auth.esAdmin() || !enNube()) return;
+      const js = Store.data.jornadas.filter(j => j.cerrada && j.foto && !j.fotoPub).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6);
+      let n = 0;
+      for (const j of js) {
+        const d = await leer(j.id);
+        if (!d || !d.img) continue;
+        await LO.Nube.fotoPublicar(j.id, publica(j, d));
+        j.fotoPub = true; n++;
+      }
+      if (n) Store.guardar(true);
+    },
     estampar
   };
 })();
