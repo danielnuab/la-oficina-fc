@@ -152,7 +152,7 @@
     const d = {
       v: VERSION, creado: new Date().toISOString(),
       club: { metaCampus: 100000, cuotaRifa: 20, precioRifa: 5 },
-      usuarios: [], asociados: semillaAsociados(), jornadas: [], rifas: [], bitacora: [], solicitudes: [],
+      usuarios: [], asociados: semillaAsociados(), jornadas: [], rifas: [], bitacora: [], solicitudes: [], noticias: [],
       tesoreria: { movs: [] }
     };
     d.semillaVista = Object.fromEntries((LO.ASOCIADOS || []).map(x => [x.id, vistaDe(x)]));
@@ -163,7 +163,7 @@
   LO.migrarDatos = d => {
     const base = LO.vacio();
     d.club = Object.assign({}, base.club, d.club || {});
-    ["usuarios", "asociados", "jornadas", "rifas", "bitacora"].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
+    ["usuarios", "asociados", "jornadas", "rifas", "bitacora", "noticias"].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
     if (!d.tesoreria || !Array.isArray(d.tesoreria.movs)) d.tesoreria = { movs: [] };
     if (!(d.v >= 2)) {
       // datos de la primera semana (solo la Junta): la lista real los reemplaza conservando ids
@@ -220,7 +220,7 @@
 
   /* ---------------- sesión (Firebase Authentication, en js/nube.js) ---------------- */
   // el módulo de la nube (y el SDK de Firebase) se descarga solo al entrar al panel
-  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=14", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
+  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=15", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
   const Auth = LO.Auth = {
     usuario() { return (LO.Nube && LO.Nube.perfil) || null; },
     esAdmin() { const u = this.usuario(); return !!u && u.rol === "admin"; },

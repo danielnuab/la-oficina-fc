@@ -131,7 +131,8 @@
             <label class="campo"><span>Lugar</span><input name="an_lugar" maxlength="60" value="${esc(an.lugar)}"></label>
             <label class="campo"><span>Hora del sorteo <small>(opcional)</small></span><input type="time" name="an_hora" value="${esc(an.hora)}"></label>
             <label class="campo"><span>Sello corto</span><input name="an_corto" maxlength="18" value="${esc(an.corto)}" placeholder="Ej.: Sorteo PS5"></label>
-            <label class="campo"><span>Dibujo del premio</span><select name="an_arte"><option value="" ${an.arte ? "" : "selected"}>Trofeo</option><option value="ps5" ${an.arte === "ps5" ? "selected" : ""}>Consola de videojuegos</option></select></label>
+            <label class="campo"><span>Dibujo del premio</span><select name="an_arte">${(LO.Agenda.PREMIOS || []).map(p => `<option value="${p.v}" ${an.arte === p.v ? "selected" : ""}>${esc(p.t)}</option>`).join("")}</select></label>
+            <div class="col-2 premio-previa"><div class="pp-caja" data-previa></div><p class="mini">Así se verá el premio en la portada de la web y en la página del sorteo: una maqueta en 3D, sin marcas.</p></div>
             <label class="check col-2"><input type="checkbox" name="an_pagina" ${an.pagina ? "checked" : ""}><span>Con botón "Ver sorteo": abre laoficinafc.org.pe/sorteo, la página para comprar con Yape (una sola rifa a la vez)</span></label>
           </div>
         </div>
@@ -149,6 +150,9 @@
         if (rep) { cuota.oninput = rep.onchange = explicar; explicar(); }
         const anun = m.querySelector("[name=anunciar]");
         anun.onchange = () => { anun.closest(".interruptor").classList.toggle("on", anun.checked); m.querySelector("[data-anuncio]").hidden = !anun.checked; };
+        const arte = m.querySelector("[name=an_arte]"), previa = m.querySelector("[data-previa]");
+        const verArte = () => { previa.innerHTML = LO.Agenda.premio(arte.value); };
+        arte.onchange = verArte; verArte();
       },
       acciones: [{ t: "Cancelar", v: null, clase: "btn-suave" }, {
         t: nueva ? "Crear rifa" : "Guardar cambios",

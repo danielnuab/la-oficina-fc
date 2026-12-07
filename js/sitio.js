@@ -44,6 +44,14 @@
       U.$$("#eventos-cont .rv").forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight) el.classList.add("in"); else LO.Agenda.observar && LO.Agenda.observar(el); });
     });
     refrescarEventos();
+    // noticias del club: lo publicado en el panel manda sobre lo escrito en contenido.js
+    const cajaNoti = U.$("#noticias-cont");
+    const refrescarNoticias = () => {
+      LO.Noti.pintar(cajaNoti);
+      U.$$("#noticias-cont .rv").forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight) el.classList.add("in"); else LO.Agenda.observar && LO.Agenda.observar(el); });
+    };
+    refrescarNoticias();
+    LO.Noti.cargar().then(ok => { if (ok) refrescarNoticias(); });
     LO.Agenda.pintarCumples(U.$("#cumples-cont"));
     LO.Agenda.cargarPublicos().then(ok => { if (ok) LO.Agenda.pintarCumples(U.$("#cumples-cont")); });
 

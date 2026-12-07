@@ -40,8 +40,8 @@
     U.$("#sp-arte .evento-sello").textContent = ev.corto || "Sorteo";
     U.$("#sp-barra small").textContent = ev.corto || ev.t;
     const arte = U.$("#sp-arte");
-    U.$$(".premio-svg, .sp-trofeo", arte).forEach(x => x.remove());
-    arte.insertAdjacentHTML("afterbegin", ev.premio === "ps5" ? G.consola : `<div class="evento-ico sp-trofeo">${ico("trophy")}</div>`);
+    U.$$(".premio-arte", arte).forEach(x => x.remove());
+    arte.insertAdjacentHTML("afterbegin", G.premio(ev.premio));
     U.$("#sp-fecha").innerHTML = `${ico("calendar")}<span>${G.fechaTexto(ev)}${ev.lugar ? ` · ${esc(ev.lugar)}` : ""}</span>`;
     U.$("#sp-vivo-fecha").innerHTML = `${ico("calendar")}<span>Transmisión: ${G.fechaTexto(ev).replace(/^./, c => c.toLowerCase())}</span>`;
     U.$("#sp-cuenta").innerHTML = G.htmlCuenta(ev, "cuenta-grande");
@@ -59,7 +59,8 @@
     if (terminado()) { el.innerHTML = `<b class="sp-consulta">Sorteo realizado</b><span>Gracias por participar. Mira la transmisión en Facebook.</span>`; return; }
     if (!cargado) { el.innerHTML = `<b class="sp-consulta">Precio del ticket</b><span>Cargando…</span>`; return; }
     if (precio()) {
-      const quedan = web() ? (pub.disponibles > 0 ? `<em class="sp-quedan">Quedan ${pub.disponibles} por la web</em>` : `<em class="sp-quedan agotado">Agotados por la web</em>`) : "";
+      // cuantos numeros quedan es informacion interna del club: la web solo avisa si ya se agotaron
+      const quedan = web() && pub.disponibles < 1 ? `<em class="sp-quedan agotado">Tickets web agotados</em>` : "";
       el.innerHTML = `<b>${soles(precio())}</b><span>por ticket</span>${quedan}`;
     } else el.innerHTML = `<b class="sp-consulta">Precio del ticket</b><span>consúltalo por <a href="${wa(`Hola, ¿cuánto cuesta el ticket del ${titulo()} de La Oficina FC?`)}" target="_blank" rel="noopener">WhatsApp</a></span>`;
     U.$("#sp-barra-precio").textContent = precio() ? `${soles(precio())} por ticket` : "Pide tu ticket";
@@ -165,7 +166,7 @@
         <label class="sp-campo"><span>Celular con WhatsApp</span><input name="cel" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="9xx xxx xxx" maxlength="16">
           <em class="sp-error" data-err="cel" hidden>Escribe tu celular de 9 dígitos (empieza con 9).</em></label>
       </div>
-      <fieldset class="sp-campo"><legend>¿Cuántos tickets? <small>Quedan ${pub.disponibles}</small></legend><div class="sp-chips">${chipsHtml(max)}</div>${campoOtra(max)}</fieldset>
+      <fieldset class="sp-campo"><legend>¿Cuántos tickets?</legend><div class="sp-chips">${chipsHtml(max)}</div>${campoOtra(max)}</fieldset>
       <div class="sp-total" data-total></div>
       <div class="sp-campo">
         <span class="sp-lbl">Captura del pago por Yape</span>
@@ -421,7 +422,7 @@
   // el dibujo del premio sigue al puntero (solo escritorio)
   if (!quieto && matchMedia("(pointer:fine)").matches) {
     addEventListener("pointermove", e => {
-      const premio = U.$("#sp-arte .premio-svg, #sp-arte .sp-trofeo");
+      const premio = U.$("#sp-arte .premio-arte");
       if (!premio) return;
       const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
       premio.style.transform = `translate3d(${x * -12}px, ${y * -8}px, 0) rotate(${x * 4}deg)`;

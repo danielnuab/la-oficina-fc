@@ -142,6 +142,27 @@ LO.EVENTOS = [
     pagina: "sorteo.html" } // con "pagina", la portada muestra el botón "Ver sorteo" (abre en otra pestaña)
 ];
 
+/* ---------- Noticias del club (homenajes, comunicados, actividades) ----------
+   Salen en la sección "Noticias" de la web, debajo del próximo evento, de la más
+   nueva a la más antigua. Estas vienen en el código con su imagen en assets/noticias:
+   la primera vez que entra un administrador pasan al panel (Panel → Noticias) y de
+   ahí en adelante se editan, se agregan o se quitan desde ahí.
+   tipo: homenaje | cumpleanos | comunicado | actividad | logro */
+LO.NOTICIAS = [
+  {
+    id: "homenaje-odontologo-2026", tipo: "homenaje", fecha: "2026-12-04",
+    t: "Homenaje por el Día del Odontólogo",
+    d: "La Oficina FC reconoce y saluda a sus asociados odontólogos: Dr. James Merino, Dr. Miguel Zegarra, Dr. Ronald Delgado y Dr. Anthony Sarango. Gracias por su vocación, compromiso y valioso aporte a nuestra comunidad.",
+    url: "assets/noticias/dia-del-odontologo.webp"
+  },
+  {
+    id: "chocolatada-navidena-2026", tipo: "comunicado", fecha: "2026-12-20",
+    t: "Chocolatada navideña del club",
+    d: "Nuestra chocolatada se llevará a cabo el 20 de diciembre, con entrega de regalos, panetones y juguetes. El club invita a todos los que deseen integrar la comisión: ayúdanos a generar sonrisas esta Navidad.",
+    url: "assets/noticias/chocolatada-navidena.webp"
+  }
+];
+
 /* ---------- Contacto público del club (pie de la web y página del sorteo) ---------- */
 LO.CONTACTO = {
   correo: "laoficinafutbolclub@gmail.com",

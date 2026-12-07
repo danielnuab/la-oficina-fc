@@ -63,9 +63,11 @@ function construirDocs(d) {
   const asociados = (d.asociados || []).map(a => { const { celular, ...resto } = a; return resto; });
   const celulares = {};
   (d.asociados || []).forEach(a => { if (a.celular) celulares[a.id] = a.celular; });
-  docs.set("club/datos", limpio({ v: d.v || 2, club: d.club, asociados, semillaVista: d.semillaVista || {} }));
+  docs.set("club/datos", limpio({ v: d.v || 2, club: d.club, asociados, semillaVista: d.semillaVista || {}, noticias: d.noticias || [] }));
   // solo administradores: celulares y la tesorería del club
   if (privadoServidor) docs.set("club/privado", limpio({ celulares, tesoreria: d.tesoreria || { movs: [] } }));
+  // noticias del club (homenajes, comunicados): la ficha es publica, cada imagen va en su documento
+  docs.set("publico/noticias", limpio({ lista: (d.noticias || []).map(n => ({ id: n.id, t: n.t, d: n.d || "", tipo: n.tipo || "comunicado", fecha: n.fecha, creado: n.creado || "" })) }));
   docs.set("publico/web", limpio({ cumples: (d.asociados || []).filter(a => a.activo && a.cumple).map(a => ({ id: a.id, nombre: a.nombre, apodo: a.apodo || "", cumple: a.cumple, dorsal: a.dorsal || "", cargo: a.cargo || "" })) }));
   // lista de convocados de las últimas jornadas cerradas, para la web pública (solo nombre y dorsal)
   const cerradas = (d.jornadas || []).filter(j => j.cerrada).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6);
@@ -153,6 +155,7 @@ function ensamblar() {
     d.v = partes.datos.v || 2;
     d.club = Object.assign(d.club || {}, partes.datos.club || {});
     d.semillaVista = partes.datos.semillaVista || {};
+    d.noticias = Array.isArray(partes.datos.noticias) ? limpio(partes.datos.noticias) : [];
     const cel = (partes.privado && partes.privado.celulares) || {};
     const nuevos = (partes.datos.asociados || []).map(a => ({ ...a, celular: cel[a.id] || "" }));
     const porId = new Map((d.asociados || []).map(a => [a.id, a]));
@@ -286,6 +289,8 @@ async function entrar(user) {
   if (esAdmin()) setTimeout(ofrecerImportacion, 1200);
   // fotos post partido ya subidas que aún no se ven en la web
   if (esAdmin()) setTimeout(() => LO.Foto && LO.Foto.publicarPendientes && LO.Foto.publicarPendientes().catch(e => console.warn(e)), 2500);
+  // noticias escritas en el código (contenido.js): pasan al panel la primera vez
+  if (esAdmin()) setTimeout(() => LO.Noti && LO.Noti.importarSemilla && LO.Noti.importarSemilla().catch(e => console.warn(e)), 3500);
   return perfil;
 }
 
@@ -401,6 +406,10 @@ N.fotoBorrar = jid => deleteDoc(doc(db, "fotos", jid));
 // copia pública de la foto (publico/ es de lectura libre): la web la muestra bajo la lista de convocados
 N.fotoPublicar = (jid, datos) => setDoc(doc(db, "publico", "foto-" + jid), datos);
 N.fotoDespublicar = jid => deleteDoc(doc(db, "publico", "foto-" + jid));
+
+/* ---------- noticias del club: una imagen por documento, de lectura libre ---------- */
+N.noticiaPublicar = (id, datos) => setDoc(doc(db, "publico", "noticia-" + id), datos);
+N.noticiaBorrar = id => deleteDoc(doc(db, "publico", "noticia-" + id));
 
 /* ---------- venta por la página del sorteo ---------- */
 N.comprobante = async id => { const s = await getDoc(doc(db, "comprobantes", id)); return s.exists() ? s.data().img : null; };

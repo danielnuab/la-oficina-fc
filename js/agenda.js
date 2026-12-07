@@ -81,37 +81,72 @@
   const base = () => location.origin + location.pathname.replace(/[^/]*$/, "");
   const enlaceWhatsApp = ev => "https://wa.me/?text=" + encodeURIComponent(`${ev.t} de La Oficina FC: ${G.fechaTexto(ev)}. ${ev.pagina ? base() + ev.pagina.replace(/\.html$/, "") : base() + "#eventos"}`);
 
-  // consola dibujada en SVG (genérica, sin marcas)
-  const consola = `<svg class="premio-svg" viewBox="0 0 260 300" aria-hidden="true">
-    <defs>
-      <linearGradient id="pz-ala" x1="0" x2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#e9e6e1"/><stop offset="1" stop-color="#c9c4bd"/></linearGradient>
-      <linearGradient id="pz-nucleo" x1="0" x2="1"><stop offset="0" stop-color="#16161a"/><stop offset="1" stop-color="#2a2a31"/></linearGradient>
-      <radialGradient id="pz-luz" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#e0161f" stop-opacity=".55"/><stop offset="1" stop-color="#e0161f" stop-opacity="0"/></radialGradient>
-    </defs>
-    <ellipse cx="130" cy="150" rx="128" ry="140" fill="url(#pz-luz)"/>
-    <ellipse cx="130" cy="282" rx="78" ry="9" fill="#000" opacity=".45"/>
-    <path d="M84 40 C 70 90, 66 200, 78 268 L 104 268 L 104 32 C 96 32, 88 35, 84 40 Z" fill="url(#pz-ala)"/>
-    <rect x="104" y="30" width="52" height="238" rx="6" fill="url(#pz-nucleo)"/>
-    <rect x="112" y="44" width="36" height="4" rx="2" fill="#5b9cf0" opacity=".85"/>
-    <path d="M176 40 C 190 90, 194 200, 182 268 L 156 268 L 156 32 C 164 32, 172 35, 176 40 Z" fill="url(#pz-ala)"/>
-    <path d="M176 40 C 190 90, 194 200, 182 268" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.5"/>
-    <g transform="translate(150 214) rotate(-8)">
-      <path d="M-58 0 C -66 -26, -40 -34, -20 -26 L 20 -26 C 40 -34, 66 -26, 58 0 C 54 26, 34 34, 22 18 L -22 18 C -34 34, -54 26, -58 0 Z" fill="#f4f1ec" stroke="#c9c4bd" stroke-width="1.5"/>
-      <rect x="-14" y="-22" width="28" height="18" rx="5" fill="#1d1d22"/>
-      <circle cx="-22" cy="6" r="9" fill="#1d1d22"/><circle cx="22" cy="6" r="9" fill="#1d1d22"/>
-      <g fill="#a39d96"><circle cx="38" cy="-12" r="3"/><circle cx="46" cy="-4" r="3"/><circle cx="38" cy="4" r="3"/><circle cx="30" cy="-4" r="3"/></g>
-      <path d="M-44 -12 h10 M-39 -17 v10" stroke="#a39d96" stroke-width="3" stroke-linecap="round"/>
-    </g>
-  </svg>`;
+  /* ---------------- dibujos 3D de los premios ----------------
+     Volumenes de verdad (CSS 3D: seis caras por caja, sin three.js ni
+     imagenes), genericos y sin marcas. Los usa la portada y la pagina
+     del sorteo; en el panel se elige cual en "Dibujo del premio". */
+  G.PREMIOS = [
+    { v: "", t: "Trofeo" },
+    { v: "ps5", t: "Consola de videojuegos" },
+    { v: "tv", t: "TV Smart" },
+    { v: "dron", t: "Dron" },
+    { v: "laptop", t: "Laptop" },
+    { v: "iphone", t: "iPhone" },
+    { v: "efectivo", t: "Dinero en efectivo" }
+  ];
+  const CARAS = ["f", "b", "l", "r", "t", "u"]; // frente, dorso, izquierda, derecha, techo, piso
+  const caja = (cls, w, h, d, dentro = {}) =>
+    `<div class="pz-caja ${cls}" style="--w:${w}em;--h:${h}em;--d:${d}em">${CARAS.map(k => `<i class="pz-c pz-${k}">${dentro[k] || ""}</i>`).join("")}</div>`;
+  const disco = cls => `<i class="pz-disco ${cls}"></i>`;
 
-  G.consola = consola; // también la usa la página del sorteo
+  const MODELOS = {
+    // consola vertical: nucleo oscuro entre dos alas claras, peana y su mando
+    ps5:
+      caja("pz-ps-nucleo", 2, 6.4, 2.2, { f: `<i class="pz-led"></i>` }) +
+      caja("pz-ps-ala pz-izq", 0.52, 6.9, 2.7) +
+      caja("pz-ps-ala pz-der", 0.52, 6.9, 2.7) +
+      caja("pz-ps-peana", 3, 0.26, 2.4) +
+      caja("pz-ps-mando", 2.9, .95, 1.3, { t: `<i class="pz-pad"></i><i class="pz-cruz"></i><i class="pz-abxy"></i><i class="pz-stick pz-a"></i><i class="pz-stick pz-b"></i>` }),
+    // televisor plano con cuello y base
+    tv:
+      caja("pz-tv-marco", 8.6, 5.1, 0.34) +
+      caja("pz-tv-pantalla", 8.1, 4.6, 0.06, { f: `<i class="pz-brillo"></i>` }) +
+      caja("pz-tv-cuello", 0.9, 1.1, 0.5) +
+      caja("pz-tv-base", 4.2, 0.22, 1.5),
+    // dron: cuerpo con camara, dos brazos cruzados, cuatro helices y patas
+    dron:
+      caja("pz-dr-brazo pz-a1", 7.6, 0.18, 0.4) +
+      caja("pz-dr-brazo pz-a2", 7.6, 0.18, 0.4) +
+      caja("pz-dr-cuerpo", 2.8, 1, 2.1, { f: `<i class="pz-lente"></i>`, t: `<i class="pz-brillo"></i>` }) +
+      caja("pz-dr-pata pz-izq", 0.16, 0.9, 0.16) +
+      caja("pz-dr-pata pz-der", 0.16, 0.9, 0.16) +
+      [1, 2, 3, 4].map(n => `<div class="pz-rotor pz-r${n}">${disco("pz-motor")}${disco("pz-helice")}</div>`).join(""),
+    // laptop abierta: tapa inclinada sobre la bisagra y base con teclado
+    laptop:
+      caja("pz-lap-tapa", 7.4, 4.7, 0.22, { f: `<i class="pz-brillo"></i>` }) +
+      caja("pz-lap-base", 7.4, 0.36, 5, { t: `<i class="pz-teclado"></i><i class="pz-trackpad"></i>` }),
+    // telefono de cantos pulidos: pantalla con isla y modulo de camaras atras
+    iphone:
+      caja("pz-ip-cuerpo pz-redonda", 3.3, 6.7, 0.46, { f: `<i class="pz-isla"></i><i class="pz-brillo"></i>` }) +
+      caja("pz-ip-camaras pz-redonda", 1.45, 1.45, 0.12, { b: `<i class="pz-ojo pz-o1"></i><i class="pz-ojo pz-o2"></i><i class="pz-ojo pz-o3"></i>` }),
+    // fajo de billetes con su faja y tres monedas
+    efectivo:
+      [0, 1, 2, 3, 4, 5].map(n => caja(`pz-bi pz-bi${n}`, 5.4, 0.16, 2.5)).join("") +
+      caja("pz-faja", 1.3, 1.25, 2.72, { f: `<b class="pz-soles">S/</b>` }) +
+      [1, 2, 3].map(n => `<div class="pz-moneda pz-m${n}">${disco("pz-cara")}</div>`).join("")
+  };
+
+  /* dibujo del premio: el modelo 3D que corresponda; si no, el trofeo de siempre */
+  G.premio = (tipo, cls = "") => MODELOS[tipo]
+    ? `<div class="premio-arte pz3d pz3d-${tipo} ${cls}" aria-hidden="true"><div class="pz3d-in">${MODELOS[tipo]}</div></div>`
+    : `<div class="premio-arte evento-ico ${cls}" aria-hidden="true">${ico("trophy")}</div>`;
 
   G.pintarEventos = cont => {
     const lista = G.proximos();
     // sin eventos se vacía solo este bloque: la sección también tiene a los cumpleañeros
     cont.hidden = !lista.length;
     if (!lista.length) { cont.innerHTML = ""; return; }
-    const ev = lista[0], otros = lista.slice(1);
+    const ev = lista[0];
     cont.innerHTML = `
       <div class="evento rv">
         <div class="evento-info">
@@ -126,9 +161,9 @@
             <a class="btn btn-fantasma" href="${enlaceWhatsApp(ev)}" target="_blank" rel="noopener">${ico("msg")}<span>Compartir por WhatsApp</span></a>
           </div>
         </div>
-        <div class="evento-arte" aria-hidden="true">${ev.premio === "ps5" ? consola : `<div class="evento-ico">${ico("trophy")}</div>`}<span class="evento-sello">${esc(ev.corto || "Evento")}</span></div>
+        <div class="evento-arte">${G.premio(ev.premio)}<span class="evento-sello" aria-hidden="true">${esc(ev.corto || "Evento")}</span></div>
       </div>
-      ${otros.length ? `<div class="eventos-otros rv"><h3>${ico("calendar")} También en agenda</h3><ul>${otros.map(o => `<li><b>${esc(o.t)}</b><span>${G.fechaTexto(o)}</span></li>`).join("")}</ul></div>` : ""}`;
+      </div>`;
     cont.onclick = e => {
       const b = e.target.closest("[data-ics]");
       if (!b) return;

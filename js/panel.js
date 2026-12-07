@@ -143,6 +143,7 @@
     { id: "asistencia", t: "Asistencia", corto: "Lista", ico: "clipboard" },
     { id: "rifas", t: "Rifas", ico: "ticket" },
     { id: "tesoreria", t: "Tesorería", corto: "Caja", ico: "wallet", admin: true },
+    { id: "noticias", t: "Noticias", corto: "Web", ico: "image", admin: true },
     { id: "reglamento", t: "Reglamento", corto: "Normas", ico: "book" },
     { id: "asociados", t: "Asociados", corto: "Socios", ico: "users", admin: true },
     { id: "ajustes", t: "Ajustes", ico: "sliders", admin: true }
@@ -171,7 +172,7 @@
           </header>
           <main id="vista" class="vista" tabindex="-1"></main>
         </div>
-        <nav class="tabbar">${items.map(n => `<a href="#/panel/${n.id}" data-nav="${n.id}" aria-label="${n.t}">${ico(n.ico)}<span>${items.length > 5 && n.corto ? n.corto : n.t}</span></a>`).join("")}</nav>
+        <nav class="tabbar ${items.length > 7 ? "tabbar-apretada" : ""}">${items.map(n => `<a href="#/panel/${n.id}" data-nav="${n.id}" aria-label="${n.t}">${ico(n.ico)}<span>${items.length > 5 && n.corto ? n.corto : n.t}</span></a>`).join("")}</nav>
       </div>`;
     U.$("#app").onclick = async e => {
       if (e.target.closest("[data-salir]")) {
@@ -186,7 +187,7 @@
     if (!u) return P.login();
     if (u.debeCambiar) return cambioObligatorio(u);
     if (!LO.vistas[seccion]) seccion = "inicio";
-    if (["asociados", "ajustes", "tesoreria"].includes(seccion) && u.rol !== "admin") seccion = "inicio";
+    if (["asociados", "ajustes", "tesoreria", "noticias"].includes(seccion) && u.rol !== "admin") seccion = "inicio";
     if (shell !== u.id + Store.modo || !U.$("#vista")) pintarShell(u);
     const navId = SECCION_NAV[seccion] || seccion;
     U.$$("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === navId));
