@@ -34,6 +34,23 @@
     return out;
   }
 
+  /* el swoosh de Nike, la marca deportiva del club: el mismo trazo de la web (LO.SWOOSH),
+     en el dorado del uniforme real (#e2b53c) con un brillo metálico */
+  const SWOOSH = new Path2D((String(LO.SWOOSH).match(/ d="([^"]+)"/) || [])[1] || "");
+  const SW_X = 24, SW_Y0 = 7.8, SW_Y1 = 16.2;   // caja del trazo en su viewBox
+  const altoSwoosh = ancho => ancho * (SW_Y1 - SW_Y0) / SW_X;
+  function swoosh(x, izq, arriba, ancho) {
+    const s = ancho / SW_X;
+    x.save();
+    x.translate(izq, arriba); x.scale(s, s); x.translate(0, -SW_Y0);
+    const g = x.createLinearGradient(0, SW_Y1, SW_X, SW_Y0);
+    g.addColorStop(0, "#a87a22"); g.addColorStop(.45, "#e2b53c"); g.addColorStop(.7, "#f7dc8c"); g.addColorStop(1, "#c9962e");
+    x.fillStyle = g;
+    x.shadowColor = "rgba(226,181,60,.28)"; x.shadowBlur = 22;
+    x.fill(SWOOSH);
+    x.restore();
+  }
+
   function encajar(ctx, txt, max, peso, tam, fam) {
     let t = tam;
     do { ctx.font = `${peso} ${t}px ${fam}`; if (ctx.measureText(txt).width <= max) return t; t -= 1; } while (t > 12);
@@ -85,6 +102,8 @@
     const tipo = LO.TIPOS[j.tipo];
     x.fillStyle = C.gris; x.font = `600 27px ${TXT}`;
     x.fillText(`${U.cap(U.DIAS[d.getDay()])} ${d.getDate()} de ${U.MESES[d.getMonth()]} · ${tipo.t}${j.tipo === "recreativo" ? " · 6 vs 6" : ""}`, M, y);
+    // el swoosh, a la derecha del título y apoyado en la línea de la fecha
+    { const a = compacto ? 132 : 150; swoosh(x, W - M - a, y + 4 - altoSwoosh(a), a); }
     y += 34;
     x.fillStyle = C.rojo; x.fillRect(M, y, 120, 5);
     x.fillStyle = "rgba(255,255,255,.12)"; x.fillRect(M + 132, y + 2, W - 2 * M - 132, 1);
