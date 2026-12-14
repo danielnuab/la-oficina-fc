@@ -13,6 +13,18 @@
   const URL_SORTEO = "https://laoficinafc.org.pe/sorteo";
 
   W.codigo = id => String(id).slice(0, 8).toUpperCase();
+  W.urlConsulta = () => `${URL_SORTEO}#consulta`;
+  // números web validados antes de la consulta por DNI: se les pone el DNI de su solicitud (una vez, al entrar un admin)
+  W.completarDni = () => {
+    const porId = new Map((Store.data.solicitudes || []).map(s => [s.id, s]));
+    let cambio = 0;
+    Store.data.rifas.forEach(r => Object.values(r.numeros || {}).forEach(x => {
+      const s = x && x.web && !x.dni && porId.get(x.web);
+      const dni = s && U.dniNormal(s.dni);
+      if (dni && U.dniValido(dni)) { x.dni = dni; cambio++; }
+    }));
+    return cambio;
+  };
   W.libres = r => { const out = []; if (r.web) for (let n = r.web.desde; n <= r.web.hasta; n++) if (!r.numeros[n]) out.push(n); return out; };
   W.resumen = r => {
     const c = { V: 0, C: 0, R: 0 };
@@ -219,7 +231,8 @@
     if (!ok) return;
     const nums = W.libres(r).slice(0, s.cantidad); // otra vez, por si algo cambió mientras se revisaba
     if (nums.length < s.cantidad) return LO.toast("Ya no alcanzan los números libres del bloque web", "error");
-    nums.forEach(n => { r.numeros[n] = { s: "C", comprador: s.nombre, cel: s.cel, f: U.hoy(), web: s.id }; });
+    // con su DNI, el comprador también encuentra estos números en la consulta de la página del sorteo
+    nums.forEach(n => { r.numeros[n] = { s: "C", comprador: s.nombre, cel: s.cel, ...(U.dniValido(U.dniNormal(s.dni)) ? { dni: U.dniNormal(s.dni) } : {}), f: U.hoy(), web: s.id }; });
     const fmt = nums.map(n => R.fmt(r, n));
     Store.registrar(`Validó la solicitud web ${W.codigo(s.id)} de ${s.nombre}: ${fmt.join(", ")} (${r.titulo})`);
     Store.guardar();
@@ -232,7 +245,7 @@
 
   function mensajeValidado(r, s) {
     const fmt = (s.numeros || []).map(n => R.fmt(r, n));
-    return `Hola ${U.primerNombre(s.nombre)}, La Oficina FC validó tu pago. Tus ${fmt.length === 1 ? "número" : "números"} para *${r.titulo}*: ${fmt.join(", ")}.\nSorteo: ${U.fechaLarga(r.fechaSorteo)}, en vivo por el Facebook del club.\nTu ticket: ${enlaceTicket(s.id)}\n¡Mucha suerte!`;
+    return `Hola ${U.primerNombre(s.nombre)}, La Oficina FC validó tu pago. Tus ${fmt.length === 1 ? "número" : "números"} para *${r.titulo}*: ${fmt.join(", ")}.\nSorteo: ${U.fechaLarga(r.fechaSorteo)}, en vivo por el Facebook del club.\nTu ticket: ${enlaceTicket(s.id)}\nTambién puedes consultar tus números con tu DNI en ${W.urlConsulta()}\n¡Mucha suerte!`;
   }
   async function avisar(r, s, recien) {
     if (!s) return;

@@ -308,6 +308,94 @@
     pintarPrecio(); pintarGarantias(); pintarPasos(); pintarForm();
   }
 
+  /* ---------- consulta por DNI ----------
+     El panel publica cada número vendido con DNI en consultas/{huella del DNI}. Aquí se calcula
+     esa huella en el celular y se lee ese único documento: nadie puede listar los demás. */
+  const ESTADO_RIFA = {
+    abierta: { t: "En venta", c: "ok" }, sorteando: { t: "Sorteo en curso", c: "warn" },
+    sorteada: { t: "Sorteo realizado", c: "oro" }, cancelada: { t: "Rifa cancelada", c: "bad" }
+  };
+  const ocultarDni = d => "•".repeat(Math.max(0, d.length - 3)) + d.slice(-3);
+  const fechaSorteo = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? `${U.fechaLarga(iso)} de ${U.parse(iso).getFullYear()}` : "";
+  const listaNums = ns => ns.length === 1 ? ns[0] : ns.slice(0, -1).join(", ") + " y " + ns[ns.length - 1];
+  function tarjetaRifa(rifa) {
+    const nums = rifa.nums.slice().sort((a, b) => a.n.localeCompare(b.n, "es", { numeric: true }));
+    const est = ESTADO_RIFA[rifa.x] || ESTADO_RIFA.abierta;
+    const ganados = nums.filter(z => z.g);
+    const porPagar = nums.filter(z => z.s === "V");
+    const vendedores = new Map();
+    nums.forEach(z => { const k = z.v || "La Oficina FC"; if (!vendedores.has(k)) vendedores.set(k, []); vendedores.get(k).push(z.n); });
+    let aviso = "";
+    if (rifa.x === "cancelada") aviso = `<p class="sp-con-aviso sp-con-bad">${ico("ban")}<span>La directiva canceló esta rifa. Coordina la devolución con quien te vendió o <a href="${wa(`Hola, tengo números de la rifa "${rifa.t}" de La Oficina FC, que fue cancelada. ¿Cómo coordino la devolución?`)}" target="_blank" rel="noopener">escríbenos por WhatsApp</a>.</span></p>`;
+    else if (ganados.length) aviso = ganados.map(z => `<p class="sp-con-gana">${ico("trophy")}<span><b>¡Ganaste el ${esc(z.g)}!</b><small>Con el número ${esc(z.n)}. La directiva te contactará para la entrega.</small></span></p>`).join("");
+    else if (rifa.x === "sorteada") aviso = `<p class="sp-con-aviso">${ico("heart")}<span>Esta vez no salió tu número. ¡Gracias por apoyar al Campus La Oficina!</span></p>`;
+    else if (porPagar.length) aviso = `<p class="sp-con-aviso sp-con-warn">${ico("alert")}<span>${porPagar.length === 1 ? `El número ${esc(porPagar[0].n)} figura` : `Los números ${esc(listaNums(porPagar.map(z => z.n)))} figuran`} por pagar. Págaselo${porPagar.length === 1 ? "" : "s"} a quien te vendió.</span></p>`;
+    return `<article class="sp-tk sp-con sp-tk-${est.c}">
+      <header class="sp-tk-cab"><div><small>${esc(rifa.t)}</small><b>${esc(rifa.c || "Mis números")}</b></div><span class="sp-tk-estado sp-${est.c}">${est.t}</span></header>
+      ${rifa.fs ? `<p class="sp-con-fecha">${ico("calendar")}<span>Sorteo: ${fechaSorteo(rifa.fs)}</span></p>` : ""}
+      <div class="sp-tk-nums">${nums.map(z => `<span class="sp-boleto ${z.g ? "sp-boleto-gana" : z.s === "V" ? "sp-boleto-pend" : ""}"><small>${z.g ? "GANADOR" : "N.°"}</small><b>${esc(z.n)}</b><em>${z.s === "V" ? "Por pagar" : "Pagado"}</em></span>`).join("")}</div>
+      ${aviso}
+      <p class="sp-con-vend">${ico("user")}<span>${[...vendedores].map(([v, ns]) => `${v === "Página web" ? `${ns.length === 1 ? "Comprado" : "Comprados"} en <b>esta página web</b>` : `${ns.length === 1 ? "Te lo vendió" : "Te los vendió"} <b>${esc(v)}</b>`}${vendedores.size > 1 ? ` (${esc(listaNums(ns))})` : ""}`).join(" · ")}</span></p>
+    </article>`;
+  }
+  function pintarConsulta(dni, doc) {
+    const caja = U.$("#sp-resultado");
+    const porRifa = new Map();
+    Object.entries((doc && doc.e) || {}).forEach(([k, z]) => {
+      if (!z || !z.n) return;
+      const rid = k.slice(0, k.lastIndexOf("_"));
+      if (!porRifa.has(rid)) porRifa.set(rid, { t: z.t, fs: z.fs, x: z.x, c: z.c, nums: [] });
+      porRifa.get(rid).nums.push(z);
+    });
+    const orden = { abierta: 0, sorteando: 1, sorteada: 2, cancelada: 3 };
+    const rifas = [...porRifa.values()].sort((a, b) => (orden[a.x] ?? 9) - (orden[b.x] ?? 9) || String(b.fs).localeCompare(String(a.fs)));
+    if (!rifas.length) {
+      caja.innerHTML = `<div class="sp-con-vacio">
+        <span class="sp-con-vacio-ico">${ico("search")}</span>
+        <h3>No encontramos números con el documento ${esc(ocultarDni(dni))}</h3>
+        <p>Si compraste por esta página y tu pago está en revisión, tus números aparecerán aquí cuando lo validemos. Si se los compraste a un asociado, pídele que registre tu DNI en su talonario.</p>
+        <a class="btn btn-fantasma" href="${wa("Hola, busqué mis números de la rifa de La Oficina FC con mi DNI y no aparecen. ¿Me ayudan?")}" target="_blank" rel="noopener">${ico("whatsapp")}<span>Consultar por WhatsApp</span></a>
+      </div>`;
+      return;
+    }
+    const total = rifas.reduce((s, r) => s + r.nums.length, 0);
+    caja.innerHTML = `<p class="sp-con-resumen">${ico("check")}<span>${total === 1 ? "Encontramos <b>1 número</b>" : `Encontramos <b>${total} números</b>`} ${rifas.length === 1 ? "" : `en <b>${rifas.length} rifas</b> `}para el documento <b class="mono">${esc(ocultarDni(dni))}</b></span></p>
+      <div class="sp-mis sp-con-lista">${rifas.map(tarjetaRifa).join("")}</div>`;
+  }
+  (function consultaDni() {
+    const form = U.$("#sp-buscar"), caja = U.$("#sp-resultado");
+    const input = form.dni, btn = form.querySelector("[type=submit]");
+    let pedido = 0;
+    input.addEventListener("input", () => error(form, "dni", false));
+    input.addEventListener("blur", () => { input.value = U.dniNormal(input.value); });
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      const dni = U.dniNormal(input.value);
+      input.value = dni;
+      if (!U.dniValido(dni)) { error(form, "dni", true); input.focus(); return; }
+      error(form, "dni", false);
+      input.blur(); // en el celular se esconde el teclado para ver el resultado
+      const yo = ++pedido;
+      btn.disabled = true; btn.querySelector("span").textContent = "Buscando…";
+      caja.innerHTML = `<div class="sp-tk-carga"><span class="giro" aria-hidden="true"></span></div>`;
+      try {
+        const doc = await G.leerDocEstricto("consultas/" + U.claveDni(dni));
+        if (yo !== pedido) return;
+        pintarConsulta(dni, doc);
+      } catch (err) {
+        if (yo !== pedido) return;
+        console.warn(err);
+        caja.innerHTML = `<div class="sp-con-vacio"><span class="sp-con-vacio-ico">${ico("alert")}</span><h3>No pudimos consultar ahora</h3>
+          <p>${navigator.onLine ? "Inténtalo otra vez en unos segundos." : "Estás sin conexión: revisa tu internet y vuelve a buscar."}</p>
+          <button type="button" class="btn btn-fantasma" data-reintentar>${ico("refresh")}<span>Volver a buscar</span></button></div>`;
+        caja.querySelector("[data-reintentar]").onclick = () => form.requestSubmit();
+      } finally {
+        if (yo === pedido) { btn.disabled = false; btn.querySelector("span").textContent = "Buscar"; }
+      }
+      caja.scrollIntoView({ block: "nearest", behavior: quieto ? "auto" : "smooth" });
+    });
+  })();
+
   /* ---------- mis tickets (guardados en este celular) ---------- */
   const CLAVE = "lofc-tickets";
   const misTickets = () => { try { const l = JSON.parse(localStorage.getItem(CLAVE) || "[]"); return Array.isArray(l) ? l.filter(t => t && /^[A-Za-z0-9]{10,40}$/.test(t.id)) : []; } catch { return []; } };
@@ -317,7 +405,7 @@
 
   const ESTADO = {
     pendiente: { t: "En revisión", c: "warn", d: "Estamos validando tu pago. Cuando lo confirmemos, aquí verás tus números y te avisaremos por WhatsApp." },
-    validada: { t: "Validado", c: "ok", d: "¡Ya participas! Guarda tus números para el día del sorteo." },
+    validada: { t: "Validado", c: "ok", d: "¡Ya participas! Guarda tus números para el día del sorteo. También los ves buscando tu DNI en \"Mis números\"." },
     rechazada: { t: "No validado", c: "bad", d: "" },
     anulada: { t: "Anulado", c: "bad", d: "Esta solicitud fue anulada por la directiva." }
   };
@@ -415,9 +503,10 @@
 
   // barra fija en el celular: aparece al pasar el premio y se esconde en la zona de pago y en el pie
   const barra = U.$("#sp-barra");
-  const vis = { premio: true, pago: false, pie: false };
-  const io2 = new IntersectionObserver(es => { es.forEach(e => { vis[e.target.dataset.barra] = e.isIntersecting; }); barra.hidden = terminado() || cancelado || vis.premio || vis.pago || vis.pie; });
-  [["premio", "#premio"], ["pago", "#pago"], ["pie", ".pie"]].forEach(([k, s]) => { const el = U.$(s); el.dataset.barra = k; io2.observe(el); });
+  // (también en la consulta por DNI: con el teclado abierto taparía el buscador y el resultado)
+  const vis = { premio: true, pago: false, consulta: false, pie: false };
+  const io2 = new IntersectionObserver(es => { es.forEach(e => { vis[e.target.dataset.barra] = e.isIntersecting; }); barra.hidden = terminado() || cancelado || vis.premio || vis.pago || vis.consulta || vis.pie; });
+  [["premio", "#premio"], ["pago", "#pago"], ["consulta", "#consulta"], ["pie", ".pie"]].forEach(([k, s]) => { const el = U.$(s); el.dataset.barra = k; io2.observe(el); });
 
   // el dibujo del premio sigue al puntero (solo escritorio)
   if (!quieto && matchMedia("(pointer:fine)").matches) {

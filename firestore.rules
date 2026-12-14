@@ -94,6 +94,19 @@ service cloud.firestore {
             && existsAfter(/databases/$(database)/documents/solicitudes/$(id)));
       allow list, update, delete: if esAdmin();
     }
+    // ---- consulta por DNI (laoficinafc.org.pe/sorteo) ----
+    // consultas/{huella SHA-256 del DNI} = { e: { "{rifa}_{número}": rifa, número, estado, nombre abreviado, vendedor } }.
+    // Sin DNI ni celular. Se lee uno por uno con la huella (nadie puede listarlos). La escriben el panel de
+    // un administrador o el de un asociado al registrar sus ventas, en el mismo lote que la venta.
+    match /consultas/{id} {
+      allow get: if true;
+      allow create, update: if (esAdmin() || esMiembro())
+        && id.matches("[0-9a-f]{40}")
+        && request.resource.data.keys().hasOnly(["e"])
+        && request.resource.data.get("e", {}) is map
+        && request.resource.data.get("e", {}).size() <= 300;
+      allow delete: if esAdmin();
+    }
     match /bitacora/{id} {
       allow read: if esAdmin();
       allow create: if esMiembro() && request.resource.data.uid == request.auth.uid;

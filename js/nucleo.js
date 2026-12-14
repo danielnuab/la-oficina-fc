@@ -31,6 +31,46 @@
   U.nombreCorto = n => { const p = String(n || "").trim().split(/\s+/); return p.length > 2 ? `${p[0]} ${p[p.length > 3 ? 2 : 1]}` : p.join(" "); };
   U.normal = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   U.azar = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+  // DNI (8 dígitos) o carné de extranjería / pasaporte (9 a 12 letras o dígitos), sin espacios, puntos ni guiones
+  U.dniNormal = s => String(s || "").replace(/[\s.\-]/g, "").toUpperCase();
+  U.dniValido = s => /^\d{8}$/.test(s) || /^[0-9A-Z]{9,12}$/.test(s);
+  // nombre que se muestra en la consulta pública: primer nombre e inicial del apellido ("Daniel N.")
+  U.nombreReservado = n => { const p = U.nombreCorto(n).split(" ").filter(Boolean); return p.length > 1 ? `${U.cap(p[0])} ${p[1][0].toUpperCase()}.` : U.cap(p[0] || ""); };
+  // SHA-256 sincrónico (el panel lo usa dentro de un lote de escritura, sin esperas)
+  U.sha256 = (() => {
+    const K = [], H0 = [];
+    for (let c = 2, i = 0; i < 64; c++) {
+      let primo = true;
+      for (let d = 2; d * d <= c; d++) if (c % d === 0) { primo = false; break; }
+      if (!primo) continue;
+      if (i < 8) H0[i] = (Math.pow(c, 1 / 2) * 0x100000000) | 0;
+      K[i++] = (Math.pow(c, 1 / 3) * 0x100000000) | 0;
+    }
+    const rot = (x, n) => (x >>> n) | (x << (32 - n));
+    return texto => {
+      const b = new TextEncoder().encode(texto), l = b.length;
+      const total = (((l + 8) >> 6) + 1) * 16, m = new Array(total).fill(0);
+      for (let j = 0; j < l; j++) m[j >> 2] |= b[j] << (24 - (j % 4) * 8);
+      m[l >> 2] |= 0x80 << (24 - (l % 4) * 8);
+      m[total - 1] = l * 8;
+      const H = H0.slice(), w = new Array(64);
+      for (let j = 0; j < total; j += 16) {
+        let [a, bb, c, d, e, f, g, h] = H;
+        for (let t = 0; t < 64; t++) {
+          if (t < 16) w[t] = m[j + t];
+          else w[t] = (w[t - 16] + (rot(w[t - 15], 7) ^ rot(w[t - 15], 18) ^ (w[t - 15] >>> 3)) + w[t - 7] + (rot(w[t - 2], 17) ^ rot(w[t - 2], 19) ^ (w[t - 2] >>> 10))) | 0;
+          const t1 = (h + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + ((e & f) ^ (~e & g)) + K[t] + w[t]) | 0;
+          const t2 = ((rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & bb) ^ (a & c) ^ (bb & c))) | 0;
+          h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = bb; bb = a; a = (t1 + t2) | 0;
+        }
+        [a, bb, c, d, e, f, g, h].forEach((v, k) => { H[k] = (H[k] + v) | 0; });
+      }
+      return H.map(v => (v >>> 0).toString(16).padStart(8, "0")).join("");
+    };
+  })();
+  // documento de la consulta pública de un comprador (consultas/{huella}): se guarda y se busca por la
+  // huella del DNI, así el número de documento no queda escrito en la base ni en la dirección de la consulta
+  U.claveDni = dni => U.sha256("lofc-consulta|" + U.dniNormal(dni)).slice(0, 40);
   // cumpleaños guardado como "MM-DD" (o "AAAA-MM-DD" en datos antiguos) → [mes, día]
   U.cumpleMD = s => { const m = String(s || "").match(/(\d{1,2})-(\d{1,2})$/); return m ? [+m[1], +m[2]] : null; };
   U.diasEntre = (a, b) => Math.round((U.parse(b) - U.parse(a)) / 86400000);
@@ -79,6 +119,7 @@
     eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
     eyeOff: '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19M1 1l22 22"/>',
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    heart: '<path d="M19.5 12.57 12 20l-7.5-7.43A5 5 0 1 1 12 6.01a5 5 0 1 1 7.5 6.57"/>',
     shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
     printer: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
     search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>',
@@ -220,7 +261,7 @@
 
   /* ---------------- sesión (Firebase Authentication, en js/nube.js) ---------------- */
   // el módulo de la nube (y el SDK de Firebase) se descarga solo al entrar al panel
-  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=15", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
+  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=16", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
   const Auth = LO.Auth = {
     usuario() { return (LO.Nube && LO.Nube.perfil) || null; },
     esAdmin() { const u = this.usuario(); return !!u && u.rol === "admin"; },

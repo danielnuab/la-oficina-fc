@@ -12,7 +12,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
-  doc, getDoc, onSnapshot, collection, query, orderBy, limit, writeBatch, updateDoc, setDoc, deleteDoc
+  doc, getDoc, onSnapshot, collection, query, orderBy, limit, writeBatch, updateDoc, setDoc, deleteDoc, deleteField, FieldPath
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 // Configuración PÚBLICA de la app web (no es secreta: la seguridad la dan las reglas de Firestore)
@@ -100,6 +100,41 @@ function construirDocs(d) {
   docs.set("publico/eventos", limpio({ lista: LO.Rifa ? LO.Rifa.eventosWeb(d.rifas || []) : [] }));
   return docs;
 }
+/* ---------- consulta por DNI (página del sorteo) ----------
+   consultas/{huella del DNI} = { e: { "{rifa}_{número}": lo que ve el comprador } }. Se arma con lo
+   último sabido en la nube (partes): antes y después de cada subida, y solo se escriben las entradas
+   que cambiaron, en el MISMO lote que las ventas (o se guardan las dos cosas o ninguna). Cada número
+   pertenece a un solo talonario, así que dos vendedores nunca escriben la misma entrada. */
+function indiceConsultas() {
+  const idx = new Map(); // DNI → Map(clave → entrada)
+  if (!LO.Rifa || !LO.Rifa.entradaConsulta) return idx;
+  const nombres = new Map(((partes.datos && partes.datos.asociados) || []).map(a => [a.id, a.nombre]));
+  partes.ventas.forEach(v => {
+    const r = partes.rifas.get(v.rifa);
+    if (!r) return;
+    Object.entries(v.numeros || {}).forEach(([n, x]) => {
+      const dni = x && x.dni && U.dniNormal(x.dni);
+      if (!dni || !U.dniValido(dni) || !x.s) return;
+      if (!idx.has(dni)) idx.set(dni, new Map());
+      idx.get(dni).set(`${r.id}_${n}`, LO.Rifa.entradaConsulta(r, +n, x, id => nombres.get(id)));
+    });
+  });
+  return idx;
+}
+function opsConsultas(antes, despues) {
+  const ops = [];
+  new Set([...antes.keys(), ...despues.keys()]).forEach(dni => {
+    const a = antes.get(dni) || new Map(), b = despues.get(dni) || new Map();
+    const e = {}, campos = [];
+    b.forEach((x, k) => { if (canon(a.get(k)) !== canon(x)) { e[k] = limpio(x); campos.push(k); } });
+    a.forEach((_, k) => { if (!b.has(k)) { e[k] = deleteField(); campos.push(k); } });
+    // mergeFields: cada entrada se reemplaza entera (un campo que desaparece, como "ganó", no queda pegado)
+    if (campos.length) ops.push(["merge", "consultas/" + U.claveDni(dni), { e }, campos.map(k => new FieldPath("e", k))]);
+  });
+  return ops;
+}
+N.indiceConsultas = indiceConsultas; // para revisar desde la consola
+
 function puedeEscribir(ruta) {
   if (esAdmin()) return true;
   const mio = N.perfil && N.perfil.asociadoId;
@@ -131,6 +166,7 @@ async function subir() {
   clearTimeout(subiendo); subiendo = null;
   const docs = construirDocs(Store.data);
   const ops = [];
+  const consultasAntes = indiceConsultas();
   docs.forEach((data, ruta) => {
     const c = canon(data);
     if (espejo.get(ruta) !== c && puedeEscribir(ruta)) { ops.push(["set", ruta, data]); espejo.set(ruta, c); aplicarParte(ruta, data); }
@@ -139,10 +175,13 @@ async function subir() {
     if (ruta === "club/privado") return; // documento fijo: no se borra nunca, aunque esta vuelta no se publique
     if (!docs.has(ruta) && TIPOS_ESCRIBIBLES.some(t => ruta.startsWith(t)) && puedeEscribir(ruta)) { ops.push(["del", ruta]); espejo.delete(ruta); aplicarParte(ruta, null); }
   });
+  // la consulta por DNI sigue exactamente a las ventas y rifas que este equipo acaba de escribir
+  ops.push(...opsConsultas(consultasAntes, indiceConsultas()));
   pendientesBitacora.splice(0).forEach(b => ops.push(["set", "bitacora/" + Date.now().toString(36) + sufijo(), b]));
   for (let i = 0; i < ops.length; i += 400) {
     const lote = writeBatch(db);
-    ops.slice(i, i + 400).forEach(([tipo, ruta, data]) => tipo === "set" ? lote.set(doc(db, ruta), data) : lote.delete(doc(db, ruta)));
+    ops.slice(i, i + 400).forEach(([tipo, ruta, data, campos]) => tipo === "set" ? lote.set(doc(db, ruta), data)
+      : tipo === "merge" ? lote.set(doc(db, ruta), data, { mergeFields: campos }) : lote.delete(doc(db, ruta)));
     lote.commit().catch(err => { console.error(err); LO.toast("No se pudo guardar en la nube: " + (err.code === "permission-denied" ? "sin permiso para ese cambio" : err.message), "error"); });
   }
 }
@@ -267,7 +306,9 @@ async function prepararDatosAdmin() {
   LO.migrarDatos(Store.data);
   // eventos de la web que nacieron fuera del panel (el sorteo de la PS5) pasan a ser rifas del panel, una sola vez
   const importo = LO.Rifa && LO.Rifa.importarEventos ? LO.Rifa.importarEventos() : false;
-  if (canon(Store.data.asociados) !== antes || importo) { N.listo = true; await subir(); }
+  // números de la venta web validados antes de la consulta por DNI: toman el DNI de su solicitud
+  const conDni = LO.VentaWeb && LO.VentaWeb.completarDni ? LO.VentaWeb.completarDni() : 0;
+  if (canon(Store.data.asociados) !== antes || importo || conDni) { N.listo = true; await subir(); }
 }
 
 async function cargarPerfil(user) {

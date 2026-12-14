@@ -46,7 +46,7 @@
     x.closePath();
   }
 
-  /* d = { titulo, numero, precio, fecha, premios: [nombre], comprador, vendedor, pagado } */
+  /* d = { titulo, numero, precio, fecha, premios: [nombre], comprador, vendedor, pagado, dni (¿tiene DNI registrado?) } */
   async function dibujar(d) {
     await fuentes();
     const img = await cargarEscudo().catch(() => null);
@@ -123,6 +123,8 @@
       x.fillStyle = C.gris; x.font = `700 17px ${TXT}`; espaciado(x, 4); x.fillText(et, cx, 628); espaciado(x, 0);
       x.fillStyle = C.blanco; x.font = `800 ${encajar(x, val, col - 30, 800, 32, TXT)}px ${TXT}`; x.fillText(cortar(x, val, col - 30), cx, 670);
     });
+    // con DNI registrado, el comprador puede ver sus números en la web
+    if (d.dni) { x.fillStyle = C.oro; x.font = `700 17px ${TXT}`; x.fillText(cortar(x, "Consulta tus números con tu DNI en laoficinafc.org.pe/sorteo", xr - x0), x0, 706); }
 
     /* ---- talón: el número ---- */
     const sx = (CORTE + W - MG) / 2, sw = W - MG - CORTE - 60;
@@ -152,7 +154,7 @@
       titulo: r.titulo, numero: LO.Rifa.fmt(r, n), precio: r.precio ? U.soles(r.precio) : "",
       fecha: r.fechaSorteo ? `${U.fechaLarga(r.fechaSorteo)} de ${U.parse(r.fechaSorteo).getFullYear()}` : "",
       premios: (r.premios || []).map(p => p.nombre).filter(Boolean),
-      comprador: x.comprador || "", vendedor: LO.Rifa.nombreVendedor(r, LO.Rifa.vendedor(r, n), n), pagado: x.s === "C" || x.s === "R"
+      comprador: x.comprador || "", vendedor: LO.Rifa.nombreVendedor(r, LO.Rifa.vendedor(r, n), n), pagado: x.s === "C" || x.s === "R", dni: !!x.dni
     };
   }
   const archivo = (r, n) => `ticket-${LO.Rifa.fmt(r, n)}-${U.normal(r.titulo).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.png`;

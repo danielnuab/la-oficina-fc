@@ -28,8 +28,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilos.css?v=18">
-  <link rel="stylesheet" href="css/sorteo.css?v=4">
+  <link rel="stylesheet" href="css/estilos.css?v=19">
+  <link rel="stylesheet" href="css/sorteo.css?v=5">
 </head>
 <body class="sp">
   <a class="saltar" href="#participar">Saltar al contenido</a>
@@ -40,6 +40,7 @@
       <a href="#premio">Premio</a>
       <a href="#participar">Cómo participar</a>
       <a href="#pago">Pago</a>
+      <a href="#consulta">Mis números</a>
       <a href="#en-vivo">En vivo</a>
       <a href="#soporte">Soporte</a>
       <a href="#mis-tickets" id="nav-mis" hidden>Mis tickets</a>
@@ -66,6 +67,7 @@
               <a class="btn btn-fantasma btn-grande" href="#participar"><span>Cómo participar</span></a>
             </div>
           </div>
+          <a class="sp-consultar" href="#consulta"><i data-ico="search"></i><span>¿Ya compraste? <b>Consulta tus números con tu DNI</b></span></a>
         </div>
         <div class="sp-heroe-arte" id="sp-arte">
           <span class="evento-sello">Sorteo PS5</span>
@@ -114,13 +116,37 @@
       </div>
     </section>
 
+    <!-- ============ CONSULTA POR DNI ============ -->
+    <section class="seccion" id="consulta">
+      <div class="contenedor">
+        <div class="cab-seccion sp-cab-centro rv">
+          <p class="ceja">Consulta tus números</p>
+          <h2 class="titulo">Busca tus tickets <span class="rojo">con tu DNI</span></h2>
+          <p class="bajada">Mira los números que compraste en las rifas del club, si ya están pagados y quién te los vendió. Sirve para lo que compraste aquí y a cualquier asociado.</p>
+        </div>
+        <form class="sp-buscar rv" id="sp-buscar" role="search" novalidate style="--d:100ms">
+          <div class="sp-buscar-fila">
+            <label class="sp-buscar-campo">
+              <span class="sp-buscar-lbl">DNI o carné de extranjería</span>
+              <i data-ico="search"></i>
+              <input name="dni" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Escribe tu DNI" maxlength="14" enterkeyhint="search" aria-describedby="sp-buscar-nota">
+              <em class="sp-error" data-err="dni" hidden>Revisa tu documento: el DNI tiene 8 dígitos (el carné de extranjería, de 9 a 12).</em>
+            </label>
+            <button class="btn btn-rojo btn-grande" type="submit"><i data-ico="search"></i><span>Buscar</span></button>
+          </div>
+          <p class="sp-nota" id="sp-buscar-nota"><i data-ico="shield"></i><span>Solo verás tus números, tu nombre abreviado y quién te los vendió. Tu DNI y tu celular no se muestran ni quedan guardados en esta página.</span></p>
+        </form>
+        <div class="sp-resultado" id="sp-resultado" aria-live="polite"></div>
+      </div>
+    </section>
+
     <!-- ============ MIS TICKETS ============ -->
     <section class="seccion oscura" id="mis-tickets" hidden>
       <div class="contenedor">
         <div class="cab-seccion sp-cab-centro rv">
           <p class="ceja">Mis tickets</p>
           <h2 class="titulo">Consulta <span class="rojo">tu ticket</span></h2>
-          <p class="bajada">Aquí ves el estado de las solicitudes que enviaste desde este celular. Si la enviaste desde otro equipo, abre el enlace de tu ticket.</p>
+          <p class="bajada">Aquí ves el estado de las solicitudes que enviaste desde este celular. Si la enviaste desde otro equipo, abre el enlace de tu ticket o <a href="#consulta">búscala con tu DNI</a> cuando esté validada.</p>
         </div>
         <div class="sp-mis" id="sp-mis"></div>
       </div>
@@ -158,7 +184,7 @@
   <footer class="pie">
     <div class="contenedor pie-in sp-pie-in">
       <div class="pie-marca"><img src="assets/escudo-completo.png" alt="La Oficina FC"><p>¡Somos la oficina del fútbol!</p></div>
-      <div><h4>Sorteo</h4><a href="#premio">Premio</a><a href="#participar">Cómo participar</a><a href="#pago">Pago con Yape</a><a href="#en-vivo">Transmisión en vivo</a><a href="#soporte">Soporte</a></div>
+      <div><h4>Sorteo</h4><a href="#premio">Premio</a><a href="#participar">Cómo participar</a><a href="#pago">Pago con Yape</a><a href="#consulta">Consulta con tu DNI</a><a href="#en-vivo">Transmisión en vivo</a><a href="#soporte">Soporte</a></div>
       <div><h4>El club</h4><a href="./">Web de La Oficina FC</a><a href="./#campus">Campus La Oficina</a><a href="./#junta">Junta directiva</a><a href="./#patrocinadores">Patrocinadores</a></div>
       <div class="pie-contacto" id="pie-contacto"><h4>Contacto</h4></div>
     </div>
@@ -167,9 +193,9 @@
 
   <a class="sp-barra" id="sp-barra" href="#pago" hidden><span><b id="sp-barra-precio"></b><small>Gran sorteo PS5</small></span><span class="btn btn-rojo btn-sm">Quiero mi ticket</span></a>
 
-  <script src="js/contenido.js?v=18"></script>
-  <script src="js/nucleo.js?v=18"></script>
-  <script src="js/agenda.js?v=18"></script>
-  <script src="js/sorteo.js?v=3"></script>
+  <script src="js/contenido.js?v=19"></script>
+  <script src="js/nucleo.js?v=19"></script>
+  <script src="js/agenda.js?v=19"></script>
+  <script src="js/sorteo.js?v=4"></script>
 </body>
 </html>

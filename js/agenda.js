@@ -187,14 +187,15 @@
     : "arrayValue" in v ? (v.arrayValue.values || []).map(valor) : null;
   // lee un documento de lectura libre (publico/…, tickets/…) sin sesión; null si no existe o no hay red
   G.leerPublico = id => G.leerDoc("publico/" + id);
-  G.leerDoc = async ruta => {
-    try {
-      const f = LO.FIREBASE;
-      const r = await fetch(`https://firestore.googleapis.com/v1/projects/${f.projectId}/databases/(default)/documents/${ruta}?key=${f.apiKey}`, { cache: "no-store" });
-      if (!r.ok) return null;
-      const j = await r.json();
-      return Object.fromEntries(Object.entries(j.fields || {}).map(([k, x]) => [k, valor(x)]));
-    } catch { return null; }
+  G.leerDoc = ruta => G.leerDocEstricto(ruta).catch(() => null);
+  // igual, pero distingue "no existe" (null) de un error de red o de permisos (lanza): la consulta por DNI lo necesita
+  G.leerDocEstricto = async ruta => {
+    const f = LO.FIREBASE;
+    const r = await fetch(`https://firestore.googleapis.com/v1/projects/${f.projectId}/databases/(default)/documents/${ruta}?key=${f.apiKey}`, { cache: "no-store" });
+    if (r.status === 404) return null;
+    if (!r.ok) { const e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
+    const j = await r.json();
+    return Object.fromEntries(Object.entries(j.fields || {}).map(([k, x]) => [k, valor(x)]));
   };
   G.cargarPublicos = async () => {
     try {

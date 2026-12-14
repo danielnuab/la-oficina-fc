@@ -516,6 +516,13 @@ body.modo-app { background: #0a0a0c; }
 .boleto-grande { text-align: center; padding: 18px; border-radius: 16px; margin-bottom: 16px; background: linear-gradient(135deg, var(--rojo), var(--rojo-3)); }
 .boleto-grande span, .boleto-grande small { display: block; font-size: .8rem; opacity: .85; }
 .boleto-grande b { display: block; font-family: var(--display); font-weight: 900; font-size: 3.6rem; line-height: 1; margin: 4px 0; }
+.form-grid.campos-comprador { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.campo input[aria-invalid] { border-color: var(--bad); box-shadow: 0 0 0 4px rgba(240, 73, 73, .14); }
+.ayuda-dni { display: flex; gap: 8px; align-items: flex-start; margin: -2px 0 0; font-size: .8rem; line-height: 1.4; }
+.ayuda-dni .ico { width: 15px; height: 15px; flex-shrink: 0; margin-top: 2px; color: var(--oro); }
+.ayuda-dni b { color: #e8e3dc; font-weight: 700; }
+.ayuda-dni.error, .ayuda-dni.error .ico { color: #ff8a8f; }
+@media (max-width: 360px) { .form-grid.campos-comprador { grid-template-columns: 1fr; } }
 .seg-rifa { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 4px; }
 .seg-rifa label { cursor: pointer; }
 .seg-rifa input { position: absolute; opacity: 0; }

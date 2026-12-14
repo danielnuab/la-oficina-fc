@@ -173,6 +173,58 @@
 .sp-tk-pie { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-top: 6px; border-top: 1px solid var(--linea); }
 .sp-link-quitar { margin-left: auto; }
 
+/* ---------- consulta por DNI ---------- */
+.sp-consultar { display: inline-flex; align-items: center; gap: 10px; margin-top: 20px; padding: 10px 18px 10px 13px; border-radius: 999px; background: rgba(11, 11, 13, .72); border: 1px solid var(--linea-2); color: #cfc9c2; font-size: .92rem; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: border-color .2s, color .2s, transform .2s var(--curva); }
+.sp-consultar .ico { width: 18px; height: 18px; flex-shrink: 0; color: var(--oro); }
+.sp-consultar b { color: #fff; font-weight: 700; }
+.sp-consultar:hover { border-color: var(--oro); color: #fff; transform: translateY(-1px); }
+.sp-buscar { max-width: 640px; margin: 0 auto; padding: clamp(18px, 3vw, 26px); border-radius: 26px; background: linear-gradient(160deg, var(--carta-2), var(--carta)); border: 1px solid var(--linea-2); }
+.sp-buscar-fila { display: flex; gap: 10px; align-items: flex-start; }
+.sp-buscar .btn { min-height: 58px; }
+.sp-buscar-campo { position: relative; flex: 1; min-width: 0; display: block; }
+.sp-buscar-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.sp-buscar-campo .ico { position: absolute; left: 18px; top: 29px; transform: translateY(-50%); width: 22px; height: 22px; color: var(--gris); pointer-events: none; transition: color .2s; }
+.sp-buscar-campo input { width: 100%; height: 58px; padding: 0 16px 0 52px; border-radius: 16px; background: var(--negro); border: 1px solid var(--linea-2); font-size: 1.3rem; font-weight: 800; letter-spacing: .1em; outline: none; transition: border-color .2s, box-shadow .2s; }
+.sp-buscar-campo input::placeholder { font-size: 1.02rem; font-weight: 500; letter-spacing: 0; color: var(--gris-2); }
+.sp-buscar-campo input:focus { border-color: var(--rojo); box-shadow: 0 0 0 3px var(--rojo-suave); }
+.sp-buscar-campo:focus-within .ico { color: var(--rojo); }
+.sp-buscar-campo input[aria-invalid] { border-color: var(--bad); }
+.sp-buscar .btn { flex-shrink: 0; }
+.sp-buscar .sp-error { margin: 8px 2px 0; }
+.sp-buscar .sp-nota { margin-top: 12px; }
+.sp-resultado { max-width: 1080px; margin: 24px auto 0; scroll-margin-top: 90px; }
+.sp-resultado:empty { display: none; }
+.sp-con-resumen { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px 8px; text-align: center; color: #cfc9c2; margin: 0 0 16px; }
+.sp-con-resumen .ico { color: var(--ok); }
+.sp-con-resumen b { color: #fff; }
+.sp-con-lista .sp-tk { padding-bottom: 16px; }
+.sp-con .sp-tk-estado { white-space: nowrap; flex-shrink: 0; }
+.sp-tk.sp-tk-oro { border-top-color: var(--oro); }
+.sp-tk-estado.sp-oro { background: rgba(233, 185, 73, .15); color: var(--oro); }
+.sp-con-fecha, .sp-con-vend { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--gris); font-size: .86rem; }
+.sp-con-fecha .ico, .sp-con-vend .ico { width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; }
+.sp-con-vend { padding-top: 10px; border-top: 1px solid var(--linea); }
+.sp-con-vend b { color: #fff; font-weight: 700; }
+.sp-boleto em { font-style: normal; font-size: .58rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; margin-top: 4px; opacity: .92; }
+.sp-boleto-pend { background: rgba(255, 255, 255, .03); border: 1.5px dashed rgba(255, 255, 255, .38); box-shadow: none; }
+.sp-boleto-pend em { color: var(--warn); }
+.sp-boleto-gana { background: linear-gradient(180deg, #f6d57a, #c8922a); color: #1d1405; box-shadow: 0 12px 30px -12px rgba(233, 185, 73, .95); }
+.sp-con-gana { display: flex; gap: 12px; align-items: center; margin: 0; padding: 12px 14px; border-radius: 14px; background: rgba(233, 185, 73, .1); border: 1px solid rgba(233, 185, 73, .45); }
+.sp-con-gana .ico { width: 30px; height: 30px; flex-shrink: 0; color: var(--oro); }
+.sp-con-gana b { display: block; color: var(--oro); font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 1.3rem; line-height: 1.05; }
+.sp-con-gana small { color: #cfc9c2; font-size: .82rem; }
+.sp-con-aviso { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); color: #cfc9c2; font-size: .86rem; }
+.sp-con-aviso .ico { width: 17px; height: 17px; flex-shrink: 0; margin-top: 2px; color: var(--rojo); }
+.sp-con-warn .ico { color: var(--warn); }
+.sp-con-bad { background: rgba(240, 73, 73, .08); }
+.sp-con-bad .ico { color: #ff9a9a; }
+.sp-con-aviso a { color: #7fe0aa; text-decoration: underline; text-underline-offset: 3px; }
+.sp-con-vacio { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; max-width: 560px; margin: 0 auto; padding: 26px 20px; border-radius: 22px; border: 1px dashed var(--linea-2); background: rgba(255, 255, 255, .02); }
+.sp-con-vacio-ico { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: rgba(255, 255, 255, .05); color: var(--gris); margin-bottom: 6px; }
+.sp-con-vacio-ico .ico { width: 26px; height: 26px; }
+.sp-con-vacio h3 { font-size: 1.15rem; margin: 0; }
+.sp-con-vacio p { color: var(--gris); font-size: .9rem; margin: 0 0 10px; max-width: 48ch; }
+
 /* ---------- en vivo ---------- */
 .sp-vivo { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: clamp(20px, 4vw, 48px); align-items: center; padding: clamp(26px, 4vw, 46px); border-radius: 28px; background: radial-gradient(120% 160% at 0% 0%, rgba(24, 119, 242, .17), transparent 52%), linear-gradient(160deg, var(--carta-2), var(--carta)); border: 1px solid var(--linea-2); }
 .sp-vivo-ico { position: relative; display: grid; place-items: center; width: 112px; height: 112px; border-radius: 50%; background: #1877f2; color: #fff; box-shadow: 0 20px 50px -18px rgba(24, 119, 242, .9); }
@@ -263,6 +315,10 @@
   .sp-form-cab h3 { font-size: 1.6rem; }
   .sp-dos { grid-template-columns: 1fr; }
   .sp-link-quitar { margin-left: 0; }
+  .sp-buscar-fila { flex-direction: column; }
+  .sp-buscar .btn { width: 100%; }
+  .sp-consultar { display: flex; justify-content: center; font-size: .86rem; padding-inline: 14px; }
+  .sp-boleto { min-width: 76px; padding-inline: 10px; }
   .sp-pie-in { grid-template-columns: 1fr; }
   .pie { padding-bottom: 96px; }
 }

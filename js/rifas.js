@@ -54,6 +54,25 @@
     const asignados = t.hasta - t.desde + 1, vendidos = c.V + c.C + c.R;
     return { id, a: Store.asociado(id), t, asignados, vendidos, pct: Math.round(100 * vendidos / asignados), ...c, porCobrar: c.V * r.precio, porRendir: c.C * r.precio, rendido: c.R * r.precio };
   }).filter(x => x.a).sort((x, y) => y.vendidos - x.vendidos || x.a.nombre.localeCompare(y.a.nombre, "es"));
+  /* Consulta por DNI en la página del sorteo: cada número vendido con DNI se publica en
+     consultas/{huella del DNI} (lo arma nube.js). Solo lo que el comprador necesita ver:
+     rifa, número, si está pagado, su nombre abreviado y quién se lo vendió. Nunca el DNI ni el celular. */
+  R.estadoPublico = r => R.cancelada(r) ? "cancelada" : !r.sorteo ? "abierta" : r.estado === "cerrada" ? "sorteada" : "sorteando";
+  // nombreDe(id): nombre del asociado según la nube (nube.js arma el índice con lo último sabido allí)
+  R.entradaConsulta = (r, n, x, nombreDe) => {
+    const z = r.sorteo && (r.sorteo.resultados || []).find(g => g.n === n);
+    const p = z && (r.premios || []).find(q => q.id === z.premioId);
+    const vid = R.vendedor(r, n), vn = vid && (nombreDe ? nombreDe(vid) : (Store.asociado(vid) || {}).nombre);
+    const e = { t: r.titulo || "Rifa", fs: r.fechaSorteo || "", x: R.estadoPublico(r), n: R.fmt(r, n), s: x.s, c: U.nombreReservado(x.comprador), v: vn ? U.nombreCorto(vn) : R.esWeb(r, n) ? "Página web" : "La Oficina FC", f: x.f || "" };
+    if (z) e.g = p ? `${r.premios.indexOf(p) + 1}° premio: ${p.nombre}` : "Premio";
+    return e;
+  };
+  // último comprador registrado con ese DNI (en cualquier rifa): para no volver a escribir su nombre y celular
+  R.compradorPorDni = dni => {
+    let mejor = null;
+    Store.data.rifas.forEach(r => Object.values(r.numeros || {}).forEach(x => { if (x && x.dni === dni && (!mejor || String(x.f || "") >= String(mejor.f || ""))) mejor = x; }));
+    return mejor;
+  };
   // lo que está en caja del tesorero por rifas (una rifa cancelada no suma: ese dinero se devuelve)
   R.totalCampus = () => Store.data.rifas.filter(r => !R.cancelada(r)).reduce((s, r) => s + R.resumen(r).caja, 0);
 
@@ -433,9 +452,10 @@
       if (b.dataset.asignar !== undefined) return asignarTalonario(r);
       if (b.dataset.rendir) return rendir(r, filas.find(f => f.id === b.dataset.rendir));
       if (b.dataset.csv !== undefined) {
-        const out = [["Número", "Asociado", "Estado", "Comprador", "Celular", "Fecha"]];
-        Object.entries(r.talonarios).forEach(([id, t]) => { const a = Store.asociado(id); for (let n = t.desde; n <= t.hasta; n++) { const x = r.numeros[n]; out.push([R.fmt(r, n), a ? a.nombre : "", x ? EST[x.s].t : "Disponible", x ? x.comprador : "", x ? x.cel : "", x ? x.f : ""]); } });
-        if (r.web) for (let n = r.web.desde; n <= r.web.hasta; n++) { const x = r.numeros[n]; out.push([R.fmt(r, n), "Página web", x ? EST[x.s].t : "Disponible", x ? x.comprador : "", x ? x.cel : "", x ? x.f : ""]); }
+        const out = [["Número", "Asociado", "Estado", "Comprador", "DNI / CE", "Celular", "Fecha"]];
+        const fila = (n, quien) => { const x = r.numeros[n]; return [R.fmt(r, n), quien, x ? EST[x.s].t : "Disponible", x ? x.comprador : "", x && x.dni ? (/^0/.test(x.dni) ? `="${x.dni}"` : x.dni) : "", x ? x.cel : "", x ? x.f : ""]; }; // ="0…": Excel no borra el cero inicial del DNI
+        Object.entries(r.talonarios).forEach(([id, t]) => { const a = Store.asociado(id); for (let n = t.desde; n <= t.hasta; n++) out.push(fila(n, a ? a.nombre : "")); });
+        if (r.web) for (let n = r.web.desde; n <= r.web.hasta; n++) out.push(fila(n, "Página web"));
         U.descargar(`${U.normal(r.titulo).replace(/\s+/g, "-")}.csv`, U.csv(out), "text/csv;charset=utf-8");
         LO.toast("Archivo de la rifa descargado");
       }
@@ -502,26 +522,53 @@
       const n = +b.dataset.n;
       const x = r.numeros[n] || { s: "", comprador: "", cel: "" };
       const opciones = [["", "Libre"], ["V", "Vendido · por cobrar"], ["C", "Cobrado"], ...(admin ? [["R", "Rendido al tesorero"]] : [])];
+      // el DNI es opcional, pero si se escribe debe ser válido: con él el comprador consulta sus números en la web
+      const leer = m => ({ s: m.querySelector("input[name=s]:checked").value, comprador: m.querySelector("[name=comprador]").value.trim().replace(/\s+/g, " "), dni: U.dniNormal(m.querySelector("[name=dni]").value), cel: m.querySelector("[name=cel]").value.trim() });
+      const dniMal = m => { const d = leer(m).dni; if (!d || U.dniValido(d)) return false; m.querySelector("[name=dni]").setAttribute("aria-invalid", "true"); m.querySelector("[data-dni-ayuda]").classList.add("error"); m.querySelector("[name=dni]").focus(); LO.toast("Revisa el DNI: tiene 8 dígitos (el carné de extranjería, de 9 a 12)", "error"); return true; };
       const res = await LO.modal({
         titulo: `Número ${R.fmt(r, n)}`,
         html: `<div class="boleto-grande"><span>${esc(r.titulo)}</span><b>${R.fmt(r, n)}</b><small>Vendedor: ${esc(a.nombre)}</small></div>
-          <label class="campo"><span>Comprador</span><input name="comprador" value="${esc(x.comprador)}" placeholder="Nombre de quien compra" autocomplete="off"></label>
-          <label class="campo"><span>Celular (opcional)</span><input name="cel" value="${esc(x.cel)}" inputmode="tel" placeholder="9xx xxx xxx" autocomplete="off"></label>
+          <div class="form-grid campos-comprador">
+            <label class="campo col-2"><span>Comprador</span><input name="comprador" value="${esc(x.comprador)}" placeholder="Nombre de quien compra" autocomplete="off" maxlength="80"></label>
+            <label class="campo"><span>DNI / C.E.</span><input name="dni" value="${esc(x.dni || "")}" inputmode="numeric" placeholder="8 dígitos" autocomplete="off" maxlength="14" autocapitalize="characters" spellcheck="false"></label>
+            <label class="campo"><span>Celular</span><input name="cel" value="${esc(x.cel)}" inputmode="tel" placeholder="9xx xxx xxx" autocomplete="off"></label>
+            <p class="mini col-2 ayuda-dni" data-dni-ayuda>${ico("search")}<span>Ambos son opcionales. Con su DNI, el comprador ve sus números en <b>laoficinafc.org.pe/sorteo</b>; el DNI y el celular no se publican.</span></p>
+          </div>
           <div class="seg-rifa">${opciones.map(([k, t]) => `<label><input type="radio" name="s" value="${k}" ${(x.s || (x.comprador ? "V" : "")) === k || (!x.s && !k && !x.comprador) ? "checked" : ""}><span class="${k ? "e-" + EST[k].c : ""}">${t}</span></label>`).join("")}</div>
           ${!admin && x.s === "R" ? `<p class="mini">Este número ya fue rendido al tesorero; solo un administrador puede cambiarlo.</p>` : ""}`,
-        alAbrir: m => { const inp = m.querySelector("[name=comprador]"); inp.addEventListener("input", () => { if (inp.value.trim() && m.querySelector("input[name=s]:checked").value === "") m.querySelector("input[name=s][value=V]").checked = true; }); },
+        alAbrir: m => {
+          const inp = m.querySelector("[name=comprador]"), dni = m.querySelector("[name=dni]"), cel = m.querySelector("[name=cel]");
+          const marcarVendido = () => { if ((inp.value.trim() || dni.value.trim()) && m.querySelector("input[name=s]:checked").value === "") m.querySelector("input[name=s][value=V]").checked = true; };
+          inp.addEventListener("input", marcarVendido);
+          dni.addEventListener("input", () => {
+            dni.removeAttribute("aria-invalid"); m.querySelector("[data-dni-ayuda]").classList.remove("error");
+            marcarVendido();
+            // un comprador que ya tiene números (en esta u otra rifa): se completan su nombre y celular
+            const d = U.dniNormal(dni.value);
+            if (!U.dniValido(d)) return;
+            const ya = R.compradorPorDni(d);
+            if (!ya) return;
+            let lleno = false;
+            if (!inp.value.trim() && ya.comprador) { inp.value = ya.comprador; lleno = true; }
+            if (!cel.value.trim() && ya.cel) { cel.value = ya.cel; lleno = true; }
+            if (lleno) LO.toast(`Comprador conocido: ${U.primerNombre(ya.comprador)}. Se completaron sus datos`);
+          });
+          dni.addEventListener("blur", () => { dni.value = U.dniNormal(dni.value); });
+        },
         acciones: [{ t: "Cancelar", v: null, clase: "btn-suave" },
           // guarda lo escrito y muestra el ticket de venta (imagen para descargar o compartir)
           { t: `${ico("ticket")}<span>Ticket</span>`, clase: "btn-suave",
-            antes: m => { if (!m.querySelector("input[name=s]:checked").value) { LO.toast("Marca el número como vendido para generar su ticket", "error"); return false; } },
-            v: m => ({ s: m.querySelector("input[name=s]:checked").value, comprador: m.querySelector("[name=comprador]").value.trim(), cel: m.querySelector("[name=cel]").value.trim(), ticket: true }) },
-          { t: "Guardar", v: m => ({ s: m.querySelector("input[name=s]:checked").value, comprador: m.querySelector("[name=comprador]").value.trim(), cel: m.querySelector("[name=cel]").value.trim() }) }]
+            antes: m => { if (!m.querySelector("input[name=s]:checked").value) { LO.toast("Marca el número como vendido para generar su ticket", "error"); return false; } if (dniMal(m)) return false; },
+            v: m => ({ ...leer(m), ticket: true }) },
+          { t: "Guardar", antes: m => { if (leer(m).s && dniMal(m)) return false; }, v: leer }]
       });
       if (!res) return;
       const verTicket = () => { if (res.ticket && res.s && LO.Ticket) LO.Ticket.ver(r, n); };
       if (!admin && x.s === "R") { if (res.ticket) return verTicket(); return LO.toast("Solo un administrador puede modificar un número rendido", "error"); }
-      const nuevo = res.s ? { s: res.s, comprador: res.comprador || "Sin nombre", cel: res.cel, f: x.f || U.hoy() } : null;
-      const cambio = JSON.stringify(nuevo) !== JSON.stringify(r.numeros[n] ? { s: x.s, comprador: x.comprador, cel: x.cel, f: x.f } : null);
+      // misma forma para comparar lo que había con lo nuevo (el DNI solo se guarda si se escribió)
+      const forma = v => v ? { s: v.s, comprador: v.comprador, cel: v.cel || "", ...(v.dni ? { dni: v.dni } : {}), f: v.f, ...(v.web ? { web: v.web } : {}) } : null;
+      const nuevo = res.s ? forma({ ...x, s: res.s, comprador: res.comprador || "Sin nombre", cel: res.cel, dni: res.dni, f: x.f || U.hoy() }) : null;
+      const cambio = JSON.stringify(nuevo) !== JSON.stringify(r.numeros[n] ? forma(x) : null);
       if (cambio) {
         if (!nuevo) delete r.numeros[n]; else r.numeros[n] = nuevo;
         Store.registrar(`Número ${R.fmt(r, n)} de ${a.nombre}: ${res.s ? EST[res.s].t : "liberado"}`);
