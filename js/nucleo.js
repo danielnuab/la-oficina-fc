@@ -28,7 +28,15 @@
   U.solesCorto = n => "S/ " + Number(n || 0).toLocaleString("es-PE", { maximumFractionDigits: 0 });
   U.iniciales = n => String(n || "?").trim().split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join("").toUpperCase();
   U.primerNombre = n => String(n || "").trim().split(/\s+/)[0] || "";
-  U.nombreCorto = n => { const p = String(n || "").trim().split(/\s+/); return p.length > 2 ? `${p[0]} ${p[p.length > 3 ? 2 : 1]}` : p.join(" "); };
+  // nombre + primer apellido; "del Águila", "de la Cruz" cuentan como una sola palabra (antes salía "Augusto del")
+  U.nombreCorto = n => {
+    const p = [];
+    String(n || "").trim().split(/\s+/).filter(Boolean).forEach(w => {
+      if (p.length && /^(de|del|la|las|los|da|das|do|dos|van|von|san)$/i.test(p[p.length - 1].split(" ").pop())) p[p.length - 1] += " " + w;
+      else p.push(w);
+    });
+    return p.length > 2 ? `${p[0]} ${p[p.length > 3 ? 2 : 1]}` : p.join(" ");
+  };
   U.normal = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   U.azar = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
   // DNI (8 dígitos) o carné de extranjería / pasaporte (9 a 12 letras o dígitos), sin espacios, puntos ni guiones
@@ -121,6 +129,7 @@
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
     heart: '<path d="M19.5 12.57 12 20l-7.5-7.43A5 5 0 1 1 12 6.01a5 5 0 1 1 7.5 6.57"/>',
     shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+    pdf: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12V5a2 2 0 0 1 2-2h7l5 5v4"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0-3H5v6M17 18h2M20 15h-3v6M11 15v6h1a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2z"/>',
     printer: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
     search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>',
     copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
@@ -261,7 +270,7 @@
 
   /* ---------------- sesión (Firebase Authentication, en js/nube.js) ---------------- */
   // el módulo de la nube (y el SDK de Firebase) se descarga solo al entrar al panel
-  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=16", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
+  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=17", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
   const Auth = LO.Auth = {
     usuario() { return (LO.Nube && LO.Nube.perfil) || null; },
     esAdmin() { const u = this.usuario(); return !!u && u.rol === "admin"; },

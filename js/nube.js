@@ -12,7 +12,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
-  doc, getDoc, onSnapshot, collection, query, orderBy, limit, writeBatch, updateDoc, setDoc, deleteDoc, deleteField, FieldPath
+  doc, getDoc, onSnapshot, collection, query, orderBy, limit, writeBatch, updateDoc, setDoc, deleteDoc, deleteField, FieldPath, runTransaction, getDocFromServer
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 // Configuración PÚBLICA de la app web (no es secreta: la seguridad la dan las reglas de Firestore)
@@ -42,6 +42,23 @@ const canon = v => {
 const limpio = v => JSON.parse(JSON.stringify(v ?? null));
 const reemplazarEnSitio = (viejo, nuevo) => { Object.keys(viejo).forEach(k => { if (!(k in nuevo)) delete viejo[k]; }); Object.assign(viejo, nuevo); return viejo; };
 const sufijo = () => Math.random().toString(36).slice(2, 8);
+const esMapa = v => !!v && typeof v === "object" && !Array.isArray(v);
+/* Los asociados viajan en club/datos como mapa por id ("socios"), para que cada cambio escriba solo
+   sus campos: antes iban en una lista y un equipo con una copia vieja (sin señal, o con el panel
+   abierto desde el día anterior) subía la lista entera y deshacía lo que otros habían guardado
+   (así se perdió un asociado agregado y volvió un nombre ya corregido). La lista "asociados" se
+   sigue escribiendo para las versiones anteriores de la página y da el orden. */
+// el mapa vale solo con su marca (sociosV): si una versión anterior reescribió el documento entero,
+// la marca desaparece, se vuelve a la lista y el próximo administrador que entra lo rehace
+const conMapa = datos => !!datos && datos.sociosV === 1 && esMapa(datos.socios);
+const sociosDe = datos => {
+  if (!datos) return [];
+  const lista = Array.isArray(datos.asociados) ? datos.asociados : [];
+  if (!conMapa(datos)) return lista;
+  const orden = new Map(lista.map((a, i) => [a.id, i]));
+  return Object.entries(datos.socios).map(([id, a]) => ({ ...a, id: a.id || id }))
+    .sort((a, b) => (orden.has(a.id) ? orden.get(a.id) : 1e6) - (orden.has(b.id) ? orden.get(b.id) : 1e6) || String(a.id).localeCompare(String(b.id)));
+};
 const normalUsuario = u => U.normal(u).replace(/\s+/g, "");
 
 /* ---------------- estado ---------------- */
@@ -63,7 +80,10 @@ function construirDocs(d) {
   const asociados = (d.asociados || []).map(a => { const { celular, ...resto } = a; return resto; });
   const celulares = {};
   (d.asociados || []).forEach(a => { if (a.celular) celulares[a.id] = a.celular; });
-  docs.set("club/datos", limpio({ v: d.v || 2, club: d.club, asociados, semillaVista: d.semillaVista || {}, noticias: d.noticias || [] }));
+  const datos = { v: d.v || 2, club: d.club, asociados, semillaVista: d.semillaVista || {}, noticias: d.noticias || [] };
+  // el mapa se escribe recién cuando la nube ya lo tiene (lo crea migrarSocios con lo que hay en el servidor)
+  if (conMapa(partes.datos)) { datos.socios = Object.fromEntries(asociados.map(a => [a.id, a])); datos.sociosV = 1; }
+  docs.set("club/datos", limpio(datos));
   // solo administradores: celulares y la tesorería del club
   if (privadoServidor) docs.set("club/privado", limpio({ celulares, tesoreria: d.tesoreria || { movs: [] } }));
   // noticias del club (homenajes, comunicados): la ficha es publica, cada imagen va en su documento
@@ -108,7 +128,7 @@ function construirDocs(d) {
 function indiceConsultas() {
   const idx = new Map(); // DNI → Map(clave → entrada)
   if (!LO.Rifa || !LO.Rifa.entradaConsulta) return idx;
-  const nombres = new Map(((partes.datos && partes.datos.asociados) || []).map(a => [a.id, a.nombre]));
+  const nombres = new Map(sociosDe(partes.datos).map(a => [a.id, a.nombre]));
   partes.ventas.forEach(v => {
     const r = partes.rifas.get(v.rifa);
     if (!r) return;
@@ -142,7 +162,53 @@ function puedeEscribir(ruta) {
 }
 const TIPOS_ESCRIBIBLES = ["club/", "publico/", "jornadas/", "rifas/", "ventas/"];
 
-/* ---------- subir lo que cambió ---------- */
+/* ---------- subir lo que cambió ----------
+   Cada documento se compara con lo último que este equipo supo de la nube (espejo) y se escriben
+   SOLO los campos que cambiaron, hasta tres niveles (registros.{asociado}.e, socios.{id}.nombre,
+   numeros.{n}.s...). La nube aplica ese parche sobre lo que tenga en ese momento, así que un equipo
+   con una copia atrasada ya no deshace lo que otros guardaron: solo escribe lo que él tocó. */
+function camposCambiados(antes, ahora, prof = 3, pre = [], out = []) {
+  new Set([...Object.keys(antes), ...Object.keys(ahora)]).forEach(k => {
+    const a = antes[k], b = ahora[k], camino = [...pre, k];
+    if (b === undefined) { if (a !== undefined) out.push([camino, deleteField()]); }
+    else if (prof > 1 && esMapa(a) && esMapa(b)) camposCambiados(a, b, prof - 1, camino, out);
+    else if (canon(a) !== canon(b)) out.push([camino, b]);
+  });
+  return out;
+}
+function opEscritura(ruta, data) {
+  const previo = espejo.get(ruta);
+  // documento que este equipo aún no vio: las fichas públicas se arman enteras aquí; lo demás se
+  // fusiona, por si ya existía en la nube con datos que este equipo no conoce
+  if (previo === undefined) return ruta.startsWith("publico/") ? ["set", ruta, data] : ["fusion", ruta, data];
+  const cambios = camposCambiados(JSON.parse(previo), data);
+  if (!cambios.length) return null;
+  const parcial = {};
+  cambios.forEach(([camino, v]) => {
+    let o = parcial;
+    camino.slice(0, -1).forEach(k => { o = o[k] || (o[k] = {}); });
+    o[camino[camino.length - 1]] = v;
+  });
+  return ["merge", ruta, parcial, cambios.map(([camino]) => new FieldPath(...camino))];
+}
+N._camposCambiados = camposCambiados; // para revisar desde la consola
+N._leerServidor = ruta => getDocFromServer(doc(db, ruta)).then(s => s.exists() ? s.data() : null); // revisión: lo que hay en la nube
+
+/* El mapa "socios" se crea una sola vez y en el servidor (transacción): se arma con la lista que la
+   nube tiene en ese momento, nunca con la copia guardada en un equipo, que puede estar atrasada. */
+async function migrarSocios() {
+  if (!esAdmin() || conMapa(partes.datos)) return;
+  try {
+    await runTransaction(db, async t => {
+      const ref = doc(db, "club/datos");
+      const s = await t.get(ref);
+      if (!s.exists() || conMapa(s.data())) return;
+      const lista = Array.isArray(s.data().asociados) ? s.data().asociados : [];
+      t.update(ref, { socios: Object.fromEntries(lista.filter(a => a && a.id).map(a => [a.id, a])), sociosV: 1 });
+    });
+  } catch (e) { console.warn("socios", e.code || e.message); } // sin señal: se intenta en la próxima entrada
+}
+
 let subiendo = null;
 N.guardar = () => {
   if (!N.perfil || !N.listo) return;
@@ -150,8 +216,12 @@ N.guardar = () => {
   subiendo = setTimeout(subir, 60); // agrupa varios guardar() seguidos
 };
 // refleja un documento (recibido o recién escrito) en las partes con las que se arma Store.data
+// un parche que llegó a un documento que otro equipo ya había borrado lo revive a medias: no se usa
+// (y como sigue en el espejo sin estar en los datos, la próxima subida de un administrador lo borra)
+const COMPLETO = { jornadas: d => !!d.fecha && "tipo" in d, rifas: d => "titulo" in d && Array.isArray(d.premios), ventas: d => !!d.rifa };
 function aplicarParte(ruta, data) {
   const [col, id] = ruta.split("/");
+  if (data && COMPLETO[col] && !COMPLETO[col](data)) data = null;
   if (ruta === "club/datos") partes.datos = data;
   else if (ruta === "club/privado") partes.privado = data;
   else if (col === "jornadas" || col === "rifas" || col === "ventas") { if (data) partes[col].set(id, { ...data, id: data.id || id }); else partes[col].delete(id); }
@@ -169,7 +239,10 @@ async function subir() {
   const consultasAntes = indiceConsultas();
   docs.forEach((data, ruta) => {
     const c = canon(data);
-    if (espejo.get(ruta) !== c && puedeEscribir(ruta)) { ops.push(["set", ruta, data]); espejo.set(ruta, c); aplicarParte(ruta, data); }
+    if (espejo.get(ruta) === c || !puedeEscribir(ruta)) return;
+    const op = opEscritura(ruta, data);
+    if (op) ops.push(op);
+    espejo.set(ruta, c); aplicarParte(ruta, data);
   });
   [...espejo.keys()].forEach(ruta => {
     if (ruta === "club/privado") return; // documento fijo: no se borra nunca, aunque esta vuelta no se publique
@@ -181,7 +254,8 @@ async function subir() {
   for (let i = 0; i < ops.length; i += 400) {
     const lote = writeBatch(db);
     ops.slice(i, i + 400).forEach(([tipo, ruta, data, campos]) => tipo === "set" ? lote.set(doc(db, ruta), data)
-      : tipo === "merge" ? lote.set(doc(db, ruta), data, { mergeFields: campos }) : lote.delete(doc(db, ruta)));
+      : tipo === "merge" ? lote.set(doc(db, ruta), data, { mergeFields: campos })
+      : tipo === "fusion" ? lote.set(doc(db, ruta), data, { merge: true }) : lote.delete(doc(db, ruta)));
     lote.commit().catch(err => { console.error(err); LO.toast("No se pudo guardar en la nube: " + (err.code === "permission-denied" ? "sin permiso para ese cambio" : err.message), "error"); });
   }
 }
@@ -196,7 +270,7 @@ function ensamblar() {
     d.semillaVista = partes.datos.semillaVista || {};
     d.noticias = Array.isArray(partes.datos.noticias) ? limpio(partes.datos.noticias) : [];
     const cel = (partes.privado && partes.privado.celulares) || {};
-    const nuevos = (partes.datos.asociados || []).map(a => ({ ...a, celular: cel[a.id] || "" }));
+    const nuevos = sociosDe(partes.datos).map(a => ({ ...a, celular: cel[a.id] || "" }));
     const porId = new Map((d.asociados || []).map(a => [a.id, a]));
     d.asociados = nuevos.map(a => porId.has(a.id) ? reemplazarEnSitio(porId.get(a.id), a) : a);
   }
@@ -300,6 +374,7 @@ async function prepararDatosAdmin() {
     privadoServidor = true; // la nube está vacía: no hay tesorería que pisar
     N.listo = true; await subir(); return;
   }
+  migrarSocios(); // sin esperar: si no hay señal no debe trabar la entrada
   ensamblar();
   // aplicar cambios de la lista oficial (LO.ASOCIADOS) que aún no estén en la nube
   const antes = canon(Store.data.asociados);

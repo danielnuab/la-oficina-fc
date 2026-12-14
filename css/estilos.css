@@ -364,6 +364,15 @@ body.modo-app { background: #0a0a0c; }
 .matriz th a { display: grid; line-height: 1.1; }
 .matriz th small { font-size: .62rem; color: var(--gris-2); text-transform: uppercase; }
 .matriz .fija { position: sticky; left: 0; background: var(--carta); text-align: left; z-index: 1; padding-right: 14px; font-weight: 700; }
+.m-asoc { display: flex; align-items: center; min-width: 170px; max-width: 250px; white-space: normal; line-height: 1.25; }
+.m-asoc .avatar.xs { flex-shrink: 0; }
+.m-inactivo { font-size: .66rem; font-weight: 700; color: var(--gris-2); text-transform: uppercase; letter-spacing: .06em; }
+.acciones-registro { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 560px) {
+  .m-asoc { min-width: 128px; max-width: 150px; font-size: .8rem; }
+  .acciones-registro { width: 100%; }
+  .acciones-registro .btn { flex: 1; justify-content: center; }
+}
 .matriz td.num, .tabla td.num, .tabla th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tabla th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--gris); font-weight: 800; padding: 10px 10px; border-bottom: 1px solid var(--linea-2); white-space: nowrap; }
 .tabla td { padding: 10px; border-bottom: 1px solid var(--linea); vertical-align: middle; }

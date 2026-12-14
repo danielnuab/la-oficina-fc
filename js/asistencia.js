@@ -167,7 +167,7 @@
       <thead><tr><th class="fija">Asociado</th>${js.map(j => `<th title="${TIPOS[j.tipo].t}"><a href="#/panel/lista/${j.id}">${U.parse(j.fecha).getDate()}<small>${U.DIAS[U.parse(j.fecha).getDay()].slice(0, 2)}</small></a></th>`).join("")}<th>%</th><th>Aus.</th></tr></thead>
       <tbody>${asoc.map(a => {
         const r = A.resumen(a, js);
-        return `<tr><td class="fija"><span class="avatar xs">${U.iniciales(a.nombre)}</span>${esc(U.nombreCorto(a.nombre))}</td>${js.map(j => { const e = A.estado(a, j); return `<td>${e ? `<i class="punto e-${ESTADOS[e].c}" title="${ESTADOS[e].t}">${e}</i>` : `<i class="punto">·</i>`}</td>`; }).join("")}
+        return `<tr><td class="fija"><span class="m-asoc"><span class="avatar xs">${U.iniciales(a.nombre)}</span><span>${esc(a.nombre)}${a.activo ? "" : ` <small class="m-inactivo">inactivo</small>`}</span></span></td>${js.map(j => { const e = A.estado(a, j); return `<td>${e ? `<i class="punto e-${ESTADOS[e].c}" title="${ESTADOS[e].t}">${e}</i>` : `<i class="punto">·</i>`}</td>`; }).join("")}
         <td class="num"><b class="${r.pct >= 75 ? "txt-ok" : r.pct < 50 ? "txt-bad" : ""}">${r.pct ?? "—"}${r.pct != null ? "%" : ""}</b></td><td class="num ${r.ausencias >= 3 ? "txt-bad" : ""}">${r.ausencias}</td></tr>`;
       }).join("")}</tbody></table></div>
       <div class="leyenda">${Object.values(ESTADOS).map(e => `<span><i class="punto e-${e.c}"></i>${e.t}</span>`).join("")}</div>`;
@@ -229,17 +229,21 @@
       </div>
       <section class="tarjeta">
         <header class="tarjeta-cab"><h2>${ico("grid")} Registro del mes</h2>
-          <button class="btn btn-suave btn-sm" data-csv>${ico("download")}<span>Exportar a Excel</span></button></header>
+          <div class="acciones-registro">
+            <button class="btn btn-suave btn-sm" data-pdf ${js.length ? "" : "disabled"}>${ico("pdf")}<span>Exportar en PDF</span></button>
+            <button class="btn btn-suave btn-sm" data-csv ${js.length ? "" : "disabled"}>${ico("download")}<span>Exportar a Excel</span></button>
+          </div></header>
         ${matriz(js)}
       </section>`;
     cont.onclick = e => {
-      const b = e.target.closest("[data-mes],[data-fecha],[data-nueva],[data-csv]");
+      const b = e.target.closest("[data-mes],[data-fecha],[data-nueva],[data-csv],[data-pdf]");
       if (!b) return;
       if (b.dataset.mes) { mesVista = U.mesMover(mesVista, +b.dataset.mes); return LO.vistas.asistencia(cont); }
       if (b.dataset.j) return LO.ir("#/panel/lista/" + b.dataset.j);
       if (b.dataset.fecha) return nuevaJornada(b.dataset.fecha);
       if (b.dataset.nueva) { const j = Store.data.jornadas.find(x => x.fecha === b.dataset.nueva); return j ? LO.ir("#/panel/lista/" + j.id) : nuevaJornada(b.dataset.nueva); }
       if (b.dataset.csv !== undefined) exportarCSV(js);
+      if (b.dataset.pdf !== undefined) exportarPDF(js, b);
     };
   };
 
@@ -249,6 +253,115 @@
     asoc.forEach(a => { const r = A.resumen(a, js); filas.push([a.nombre, a.dorsal, ...js.map(j => { const e = A.estado(a, j); return e ? ESTADOS[e].t : ""; }), r.asistio, r.ausencias, r.J, r.pct ?? ""]); });
     U.descargar(`asistencia-${mesVista}.csv`, U.csv(filas), "text/csv;charset=utf-8");
     LO.toast("Archivo de asistencia descargado");
+  }
+
+  /* Registro del mes en PDF (A4 apaisado): franja negra con el escudo, cabecera roja, una columna
+     por jornada con el estado de cada asociado en su color, totales y leyenda. Se arma en el
+     navegador, sin librerías, así que también sale sin señal. */
+  const COLOR_EST = { P: "#2fbf71", T: "#f2a93b", J: "#5b9cf0", A: "#c26bf0", F: "#f04949" };
+  const TIPO_PDF = { recreativo: "REC", reto: "RETO", entreno: "11v11", reunion: "REU" };
+  async function exportarPDF(js, boton) {
+    if (!js.length || !LO.PDF) return;
+    if (boton) boton.disabled = true;
+    try {
+      const asoc = Store.data.asociados.filter(a => js.some(j => A.esperado(a, j))).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+      const proms = Store.activos().map(a => A.resumen(a, js)).filter(r => r.pct != null);
+      const prom = proms.length ? Math.round(proms.reduce((s, r) => s + r.pct, 0) / proms.length) : null;
+      const W = 842, H = 595, M = 28, NEGRO = "#0b0b0d", ROJO = "#e0161f", ORO = "#e9b949", TINTA = "#16161a", GRIS = "#8a8a94";
+      const pdf = LO.PDF(W, H);
+      const escudo = await LO.PDF.jpegDe("assets/escudo-claro.png", NEGRO, 220).catch(() => null);
+      const imEsc = escudo && pdf.jpeg(escudo.bytes, escudo.w, escudo.h);
+      // medidas de la tabla
+      const yTabla = 100, cabAlto = 32, pieY = H - 20, leyendaAlto = 40;
+      const espacio = pieY - leyendaAlto - yTabla - cabAlto;
+      const fila = asoc.length * 13 <= espacio ? Math.min(17, espacio / Math.max(asoc.length, 1)) : 15;
+      const porPagina = Math.max(1, Math.floor(espacio / fila));
+      const paginas = Math.max(1, Math.ceil(asoc.length / porPagina));
+      const wN = 22, wFin = [40, 36, 40]; // Asist. · Aus. · %
+      // la tabla ocupa todo el ancho: las jornadas toman hasta 90 pt cada una y lo que sobra va al nombre
+      let wNombre = Math.min(230, Math.max(130, ...asoc.map(a => pdf.medir(a.nombre, 8.5, false) + 16)));
+      const libre = W - 2 * M - wN - wNombre - wFin.reduce((s, x) => s + x, 0);
+      const wJ = Math.min(90, libre / js.length);
+      wNombre += libre - wJ * js.length;
+      const xJ = M + wN + wNombre, xFin = xJ + wJ * js.length;
+      const anchoTabla = xFin + wFin.reduce((s, x) => s + x, 0) - M;
+      const ahora = new Date();
+      const generado = `${U.fechaNum(U.toISO(ahora))}, ${U.pad(ahora.getHours())}:${U.pad(ahora.getMinutes())}`;
+
+      for (let pg = 0; pg < paginas; pg++) {
+        pdf.pagina();
+        // franja del club
+        pdf.rect(0, 0, W, 80, { relleno: NEGRO }).rect(0, 80, W, 3, { relleno: ROJO }).rect(0, 83, W, 0.8, { relleno: ORO });
+        if (imEsc) pdf.imagen(imEsc, M, 11, 58 * escudo.w / escudo.h, 58);
+        const xt = M + (escudo ? 58 * escudo.w / escudo.h + 14 : 0);
+        pdf.texto("REGISTRO DE ASISTENCIA", xt, 37, { tam: 19, negrita: true, color: "#ffffff" })
+          .texto(`${LO.CLUB.nombre} · ${U.mesLabel(mesVista)}`, xt, 54, { tam: 10.5, color: "#d8d8de" })
+          .texto(`${LO.CLUB.ciudad} · ${LO.CLUB.region}`, xt, 68, { tam: 7.5, color: GRIS });
+        [["JORNADAS", String(js.length), "#ffffff"], ["PROMEDIO", prom == null ? "—" : prom + "%", prom == null ? "#ffffff" : prom >= 75 ? "#5fd896" : prom < 50 ? "#ff6b6b" : "#ffffff"], ["ASOCIADOS", String(asoc.length), "#ffffff"]]
+          .forEach(([et, val, c], i) => {
+            const x = W - M - (3 - i) * 84 - (2 - i) * 8;
+            pdf.rect(x, 17, 84, 46, { relleno: "#1d1d22", r: 6 }).rect(x, 17, 3, 46, { relleno: i === 1 ? ORO : ROJO })
+              .texto(et, x + 45, 31, { tam: 6.5, negrita: true, color: "#9a9aa5", alin: "centro" })
+              .texto(val, x + 45, 53, { tam: 17, negrita: true, color: c, alin: "centro" });
+          });
+        // cabecera de la tabla
+        pdf.rect(M, yTabla, anchoTabla, cabAlto, { relleno: ROJO, r: 4 });
+        pdf.texto("N°", M + wN / 2, yTabla + 19, { tam: 7.5, negrita: true, color: "#ffffff", alin: "centro" })
+          .texto("Asociado", M + wN + 6, yTabla + 19, { tam: 8.5, negrita: true, color: "#ffffff" });
+        js.forEach((j, i) => {
+          const cx = xJ + wJ * i + wJ / 2, d = U.parse(j.fecha);
+          pdf.texto(String(d.getDate()), cx, yTabla + 12, { tam: 10, negrita: true, color: "#ffffff", alin: "centro" })
+            .texto(U.DIAS[d.getDay()].slice(0, 3).toUpperCase(), cx, yTabla + 21, { tam: 6, color: "#ffe1e2", alin: "centro" })
+            .texto(TIPO_PDF[j.tipo] || "", cx, yTabla + 28.5, { tam: 5.5, negrita: true, color: "#ffd27a", alin: "centro" });
+          if (i) pdf.linea(xJ + wJ * i, yTabla + 5, xJ + wJ * i, yTabla + cabAlto - 5, { color: "#f05a61", grosor: 0.4 });
+        });
+        ["Asist.", "Aus.", "%"].forEach((t, i) => {
+          const x = xFin + wFin.slice(0, i).reduce((s, v) => s + v, 0);
+          pdf.texto(t, x + wFin[i] / 2, yTabla + 19, { tam: 7.5, negrita: true, color: "#ffffff", alin: "centro" });
+        });
+        // filas
+        asoc.slice(pg * porPagina, (pg + 1) * porPagina).forEach((a, k) => {
+          const n = pg * porPagina + k, y = yTabla + cabAlto + k * fila, base = y + fila / 2 + 3;
+          if (k % 2) pdf.rect(M, y, anchoTabla, fila, { relleno: "#f4f4f6" });
+          pdf.linea(M, y + fila, M + anchoTabla, y + fila, { color: "#e4e4ea", grosor: 0.4 });
+          pdf.texto(String(n + 1), M + wN / 2, base, { tam: 7.5, color: GRIS, alin: "centro" })
+            .texto(a.nombre, M + wN + 6, base, { tam: 8.5, color: a.activo ? TINTA : GRIS, max: wNombre - 10 });
+          js.forEach((j, i) => {
+            const e = A.estado(a, j), cx = xJ + wJ * i + wJ / 2;
+            if (!e) return pdf.texto("·", cx, base, { tam: 9, color: "#b8b8c0", alin: "centro" });
+            const w = Math.min(wJ - 6, 16), h = Math.min(fila - 4, 11);
+            pdf.rect(cx - w / 2, y + (fila - h) / 2, w, h, { relleno: COLOR_EST[e], r: 2.5 })
+              .texto(e, cx, y + fila / 2 + 2.6, { tam: 7, negrita: true, color: "#ffffff", alin: "centro" });
+          });
+          const r = A.resumen(a, js);
+          const vals = [[String(r.asistio), TINTA], [String(r.ausencias), r.ausencias >= 3 ? ROJO : TINTA],
+            [r.pct == null ? "—" : r.pct + "%", r.pct == null ? GRIS : r.pct >= 75 ? "#1f9d5a" : r.pct < 50 ? "#d11a22" : TINTA]];
+          vals.forEach(([t, c], i) => {
+            const x = xFin + wFin.slice(0, i).reduce((s, v) => s + v, 0);
+            pdf.texto(t, x + wFin[i] / 2, base, { tam: 8.5, negrita: true, color: c, alin: "centro" });
+          });
+        });
+        // leyenda
+        let lx = M; const ly = pieY - leyendaAlto + 8;
+        Object.entries(ESTADOS).forEach(([k, e]) => {
+          pdf.rect(lx, ly, 13, 11, { relleno: COLOR_EST[k], r: 2.5 }).texto(k, lx + 6.5, ly + 8.2, { tam: 7, negrita: true, color: "#ffffff", alin: "centro" });
+          pdf.texto(e.t, lx + 17, ly + 8.2, { tam: 7.5, color: "#3a3a42" });
+          lx += 17 + pdf.medir(e.t, 7.5, false) + 14;
+        });
+        pdf.texto("Asist. = presentes y tardanzas · Aus. = faltas y \"APTO\" que no fue · % sobre las jornadas sin justificar · REC recreativo · RETO reto oficial · 11v11 entrenamiento · REU reunión",
+          M, ly + 23, { tam: 6.8, color: "#6b6b75", max: W - 2 * M });
+        // pie
+        pdf.linea(M, pieY - 6, W - M, pieY - 6, { color: ROJO, grosor: 0.8 })
+          .texto(`${LO.CLUB.corto} · Registro generado desde el panel el ${generado}`, M, pieY + 5, { tam: 7, color: GRIS })
+          .texto(`Página ${pg + 1} de ${paginas}`, W - M, pieY + 5, { tam: 7, color: GRIS, alin: "der" });
+      }
+      const nombre = `registro-asistencia-${U.normal(U.mesLabel(mesVista)).replace(/[^a-z0-9]+/g, "-")}.pdf`;
+      U.descargar(nombre, pdf.bytes(`Registro de asistencia · ${U.mesLabel(mesVista)} · ${LO.CLUB.corto}`), "application/pdf");
+      LO.toast("Registro del mes descargado en PDF");
+    } catch (err) {
+      console.error(err);
+      LO.toast("No se pudo armar el PDF: " + err.message, "error");
+    } finally { if (boton) boton.disabled = false; }
   }
 
   function vistaPropia(cont, yo, js) {
