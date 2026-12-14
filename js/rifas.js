@@ -590,6 +590,21 @@
     const dig = Math.max(3, R.digitos(r));
     const participantes = () => Object.entries(r.numeros).filter(([, x]) => soloCobrados ? x.s !== "V" : true).map(([n]) => +n).filter(n => !resultados.some(z => z.n === n));
     const siguiente = () => orden.find(p => !resultados.some(z => z.premioId === p.id));
+    // cuánto dura el giro y cuántas vueltas da cada cifra: lo elige quien conduce el sorteo y queda en este equipo
+    const GIRO_DUR = [3, 6, 10, 15, 20, 30], GIRO_VUE = [4, 8, 15, 25, 40];
+    const giro = (() => { try { const g = JSON.parse(localStorage.getItem("lofc-giro")) || {}; return { dur: GIRO_DUR.includes(g.dur) ? g.dur : 3, vueltas: GIRO_VUE.includes(g.vueltas) ? g.vueltas : 4 }; } catch (_) { return { dur: 3, vueltas: 4 }; } })();
+    const resumenGiro = () => {
+      const D = giro.dur, a = Math.min(0.45, D * 0.25), f = Math.min(D - a, Math.min(4.5, Math.max(0.9, D * 0.45)));
+      const lento = (giro.vueltas * 10 + 5) / (a / 2 + (D - a - f) + f / 3) < 6; // cifras por segundo del último rodillo
+      return `Cada cifra da <b>${giro.vueltas} vueltas</b> y se detienen una tras otra: el número completo aparece a los <b>${D} segundos</b>.${lento ? " Con tanto tiempo y pocas vueltas los números giran despacio; sube las vueltas si los quieres rápidos." : ""}`;
+    };
+    const opcionesGiro = (nombre, lista, actual, sufijo) => `<div class="gc-op" style="--n:${lista.length}" role="radiogroup">${lista.map(v => `<label><input type="radio" name="${nombre}" value="${v}" ${v === actual ? "checked" : ""}><span>${v}${sufijo}</span></label>`).join("")}</div>`;
+    // mientras gira y se muestra el ganador, los avisos de la nube no redibujan la pantalla (cortarían el giro)
+    const marca = {}; cont._sorteo = marca;
+    let enCurso = false;
+    const montado = () => cont._sorteo === marca && !!cont.querySelector(".escenario");
+    LO.sorteoEnCurso = () => enCurso && montado();
+    let pos = Array(dig).fill(0); // cifra que muestra cada rodillo
 
     const tarjetaGanador = z => {
       const p = r.premios.find(q => q.id === z.premioId);
@@ -609,9 +624,15 @@
           </div>
           <div class="escenario">
             <p class="premio-actual">${p ? `<span>Se sortea el ${r.premios.indexOf(p) + 1}° premio</span><b>${esc(p.nombre)}</b>` : `<span>Sorteo terminado</span><b>¡Felicitaciones a los ganadores!</b>`}</p>
-            <div class="rodillos" id="rodillos">${Array.from({ length: dig }, () => `<div class="rodillo"><div class="cinta">${Array.from({ length: 50 }, (_, i) => `<span>${i % 10}</span>`).join("")}</div></div>`).join("")}</div>
+            <div class="rodillos" id="rodillos">${Array.from({ length: dig }, () => `<div class="rodillo"><div class="cinta">${Array.from({ length: 20 }, (_, i) => `<span>${i % 10}</span>`).join("")}</div></div>`).join("")}</div>
             <div id="revelado" class="revelado"></div>
             ${admin && p ? `<button class="btn btn-rojo btn-grande" data-sortear ${participantes().length ? "" : "disabled"}>${ico("shuffle")}<span>Sortear ${r.premios.indexOf(p) + 1}° premio</span></button>
+              <div class="giro-cfg">
+                <p class="gc-tit">Giro de los números</p>
+                <div class="gc-fila"><span class="gc-et">${ico("clock")}Duración</span>${opcionesGiro("g-dur", GIRO_DUR, giro.dur, " s")}</div>
+                <div class="gc-fila"><span class="gc-et">${ico("refresh")}Vueltas</span>${opcionesGiro("g-vue", GIRO_VUE, giro.vueltas, "")}</div>
+                <p class="mini gc-resumen" data-resumen>${resumenGiro()}</p>
+              </div>
               ${!resultados.length ? `<label class="interruptor ${soloCobrados ? "on" : ""}"><input type="checkbox" data-solo ${soloCobrados ? "checked" : ""}><span>Solo participan números cobrados</span></label>` : ""}` : ""}
             ${!p ? `<a class="btn btn-rojo btn-grande" href="#/panel/acta/${r.id}">${ico("printer")}<span>Ver el acta del sorteo</span></a>` : ""}
             <p class="mini">Azar con el generador criptográfico del navegador (crypto.getRandomValues). Cada número vendido tiene la misma probabilidad.</p>
@@ -619,27 +640,68 @@
           <div class="ganadores">${resultados.slice().reverse().map(tarjetaGanador).join("")}</div>
           ${admin && resultados.length ? `<button class="btn btn-suave btn-sm anular" data-anular>${ico("refresh")}<span>Anular el sorteo</span></button>` : ""}
         </div>`;
-      if (resultados.length) fijarRodillos(resultados[resultados.length - 1].n, false);
+      if (resultados.length) fijarRodillos(resultados[resultados.length - 1].n);
+      else pos = Array(dig).fill(0);
     };
-    const fijarRodillos = (n, animar) => new Promise(res => {
+    const fijarRodillos = n => {
+      pos = [...String(n).padStart(dig, "0")].map(Number);
+      cont.querySelectorAll(".cinta").forEach((c, i) => { c.style.transform = `translateY(${-1.2 * pos[i]}em)`; c.style.filter = ""; });
+    };
+    // Cada rodillo arranca, corre a velocidad pareja y frena hasta su cifra; se detienen de izquierda a derecha
+    // y el último lo hace justo al cumplirse la duración elegida. La cinta tiene dos tiras de 0 a 9 y se recorre
+    // en círculo, así que admite cualquier número de vueltas.
+    const girarRodillos = n => new Promise(res => {
       const s = String(n).padStart(dig, "0");
-      const rods = cont.querySelectorAll(".cinta");
-      const alto = rods[0] ? rods[0].firstElementChild.getBoundingClientRect().height : 0;
-      rods.forEach((c, i) => {
-        const d = +s[i];
-        c.style.transition = "none";
-        if (!animar) { c.style.transform = `translateY(${-d * alto}px)`; return; }
-        c.style.transform = "translateY(0)";
-        void c.offsetHeight;
-        c.style.transition = `transform ${1.6 + i * 0.7}s cubic-bezier(.12,.75,.14,1)`;
-        c.style.transform = `translateY(${-(40 + d) * alto}px)`;
+      const cintas = [...cont.querySelectorAll(".cinta")];
+      const D = giro.dur, V = giro.vueltas;
+      const hueco = Math.min(3, Math.max(0.7, D * 0.22)); // entre la parada de un rodillo y la del siguiente
+      const planes = cintas.map((c, i) => {
+        const T = Math.max(0.6, D - (dig - 1 - i) * hueco);
+        const desde = pos[i] || 0, d = +s[i];
+        const S = V * 10 + ((d - desde + 10) % 10); // cifras que recorre
+        const a = Math.min(0.45, T * 0.25); // arranque
+        const f = Math.min(T - a, Math.min(4.5, Math.max(0.9, T * 0.45))); // frenado
+        const b = T - a - f; // tramo a velocidad pareja
+        return { c, i, T, a, b, f, S, desde, d, vmax: S / (a / 2 + b + f / 3), listo: false };
       });
-      setTimeout(res, animar ? (1.6 + (dig - 1) * 0.7) * 1000 + 150 : 0);
+      const t0 = performance.now();
+      const paso = ahora => {
+        if (!montado()) return res();
+        const t = (ahora - t0) / 1000;
+        let quedan = 0;
+        planes.forEach(pl => {
+          if (pl.listo) return;
+          const { a, b, f, vmax, T } = pl;
+          let x, v;
+          if (t >= T) { x = pl.S; v = 0; }
+          else if (t < a) { x = vmax * t * t / (2 * a); v = vmax * t / a; }
+          else if (t < a + b) { x = vmax * (a / 2 + t - a); v = vmax; }
+          else { const u = (t - a - b) / f; x = vmax * (a / 2 + b) + vmax * f / 3 * (1 - (1 - u) ** 3); v = vmax * (1 - u) ** 2; }
+          const q = (pl.desde + x) % 10;
+          pl.c.style.transform = `translateY(${(-1.2 * q).toFixed(4)}em)`;
+          const borroso = Math.min(2.5, Math.max(0, (v - 8) / 10)); // estela cuando va rápido
+          pl.c.style.filter = borroso > 0.05 ? `blur(${borroso.toFixed(2)}px)` : "";
+          if (t >= T) {
+            pl.listo = true; pos[pl.i] = pl.d;
+            const rod = pl.c.parentElement; rod.classList.remove("fijo"); void rod.offsetWidth; rod.classList.add("fijo");
+          } else quedan++;
+        });
+        if (quedan) requestAnimationFrame(paso); else setTimeout(res, 150);
+      };
+      requestAnimationFrame(paso);
     });
 
     pintar();
-    cont.onchange = e => { if (e.target.matches("[data-solo]")) { soloCobrados = e.target.checked; pintar(); } };
+    cont.onchange = e => {
+      if (e.target.matches("[data-solo]")) { soloCobrados = e.target.checked; pintar(); return; }
+      if (e.target.name === "g-dur" || e.target.name === "g-vue") {
+        giro[e.target.name === "g-dur" ? "dur" : "vueltas"] = +e.target.value;
+        try { localStorage.setItem("lofc-giro", JSON.stringify(giro)); } catch (_) {}
+        const rs = cont.querySelector("[data-resumen]"); if (rs) rs.innerHTML = resumenGiro();
+      }
+    };
     cont.onclick = async e => {
+      if (enCurso) return;
       if (e.target.closest("[data-anular]")) {
         if (!(await LO.confirmar("Anular sorteo", "Se borrarán los ganadores y el acta de esta rifa. Úsalo solo si el sorteo debe repetirse con acuerdo de la Junta. Quedará registrado en la bitácora.", "Anular sorteo"))) return;
         r.sorteo = null; r.estado = "abierta"; resultados.length = 0;
@@ -649,23 +711,28 @@
       if (!b) return;
       const p = siguiente(); const pool = participantes();
       if (!p || !pool.length) return;
-      b.disabled = true;
-      cont.querySelectorAll("[data-solo]").forEach(i => { i.disabled = true; });
+      enCurso = true;
+      cont.querySelectorAll("[data-sortear], [data-solo], .giro-cfg input").forEach(i => { i.disabled = true; });
       const n = pool[U.azar(pool.length)];
-      cont.querySelector(".escenario").classList.add("girando");
-      await fijarRodillos(n, true);
-      cont.querySelector(".escenario").classList.remove("girando");
+      // el ganador queda guardado al apretar el botón: el giro es solo la presentación, y si la página
+      // se cierra a mitad del giro el resultado ya está en el acta (no se puede volver a sortear recargando)
       const z = { premioId: p.id, n, comprador: r.numeros[n].comprador, vendedorId: R.vendedor(r, n) };
       resultados.push(z);
       r.sorteo = { fecha: (r.sorteo && r.sorteo.fecha) || new Date().toISOString(), soloCobrados, resultados: resultados.slice() };
       if (!siguiente()) r.estado = "cerrada";
       Store.registrar(`Sorteo ${r.titulo}: ${p.nombre} → número ${R.fmt(r, n)}`);
       Store.guardar(true);
-      const rev = cont.querySelector("#revelado");
-      rev.innerHTML = `<div class="revelado-in"><span>¡Ganador del ${r.premios.indexOf(p) + 1}° premio!</span><b>${esc(z.comprador)}</b><small>Número ${R.fmt(r, n)} · vendido por ${esc(R.nombreVendedor(r, z.vendedorId, n))}</small></div>`;
-      rev.scrollIntoView({ behavior: "smooth", block: "center" });
-      LO.confeti();
-      setTimeout(pintar, 4200);
+      const escena = cont.querySelector(".escenario");
+      escena.classList.add("girando");
+      await girarRodillos(n);
+      escena.classList.remove("girando");
+      if (montado()) {
+        const rev = cont.querySelector("#revelado");
+        rev.innerHTML = `<div class="revelado-in"><span>¡Ganador del ${r.premios.indexOf(p) + 1}° premio!</span><b>${esc(z.comprador)}</b><small>Número ${R.fmt(r, n)} · vendido por ${esc(R.nombreVendedor(r, z.vendedorId, n))}</small></div>`;
+        rev.scrollIntoView({ behavior: "smooth", block: "center" });
+        LO.confeti();
+      }
+      setTimeout(() => { enCurso = false; if (montado()) pintar(); }, 4200);
     };
   };
 

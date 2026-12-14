@@ -203,7 +203,10 @@
     if (cambio) window.scrollTo({ top: 0 });
     document.title = `${(NAV.find(n => n.id === navId) || { t: "Panel" }).t} · La Oficina FC`;
   };
-  Store.on(() => { if (Auth.usuario() && seccionActual && !U.$("#app").hidden) P.mostrar(seccionActual, paramActual); });
+  Store.on(() => {
+    if (LO.sorteoEnCurso && LO.sorteoEnCurso()) return; // no cortar el giro del sorteo en vivo: al terminar se redibuja solo
+    if (Auth.usuario() && seccionActual && !U.$("#app").hidden) P.mostrar(seccionActual, paramActual);
+  });
 
   /* ---------------- inicio ---------------- */
   LO.vistas.inicio = cont => {
