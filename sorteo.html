@@ -29,9 +29,43 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/estilos.css?v=19">
-  <link rel="stylesheet" href="css/sorteo.css?v=5">
+  <link rel="stylesheet" href="css/sorteo.css?v=6">
+  <link rel="preload" as="image" href="assets/escudo-claro.png">
+  <script>/* el telón de ingreso (el ticket): no en el enlace de un ticket (#ticket/...) ni si se piden menos animaciones */
+    if (!/^#ticket\//.test(location.hash) && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("sp-telon-on", "sp-telon-espera");</script>
 </head>
 <body class="sp">
+  <div class="sp-telon" id="sp-telon" aria-hidden="true">
+    <div class="tk-fondo"></div>
+    <div class="tk-boleto">
+      <div class="tk-cuerpo"><span class="tk-escudo"></span><span class="tk-txt"><small>Campus La Oficina</small><b><span>Gran</span><span>sorteo</span></b><em>La Oficina Fútbol Club</em></span><span class="tk-estampa">Sorteo<i>★ ★ ★</i>oficial</span></div>
+      <div class="tk-talon"><small>N.°</small><span class="tk-num" data-num="0001"></span><em>Suerte</em></div>
+    </div>
+  </div>
+  <script>
+  // Retira el telón: mínimo 2,45 s para que se vea entero, y se atasque lo que se atasque, a los 3,8 s.
+  (() => {
+    const raiz = document.documentElement, telon = document.getElementById("sp-telon");
+    if (!raiz.classList.contains("sp-telon-on")) { telon.remove(); return; }
+    // el número del talón rueda como un contador hasta 0001
+    const num = telon.querySelector(".tk-num");
+    num.innerHTML = [...num.dataset.num].map((f, j) => {
+      const largo = 12 + j * 5; let d = (+f - largo + 1 + 100) % 10, col = "";
+      for (let k = 0; k < largo; k++) { col += "<i>" + d + "</i>"; d = (d + 1) % 10; }
+      return '<span class="tk-dig"><span class="tk-col" style="--n:' + (largo - 1) + ";--t:" + (.8 + j * .13).toFixed(2) + 's">' + col + "</span></span>";
+    }).join("");
+    let hecho = false;
+    const fin = () => {
+      if (hecho) return; hecho = true;
+      telon.classList.add("fuera");
+      setTimeout(() => raiz.classList.remove("sp-telon-espera"), 180); // la portada del sorteo entra mientras se rasga el ticket
+      setTimeout(() => { telon.remove(); raiz.classList.remove("sp-telon-on"); }, 950);
+    };
+    const desde = Date.now(), tope = setTimeout(fin, 3800);
+    const listo = () => { clearTimeout(tope); setTimeout(fin, Math.max(0, 2450 - (Date.now() - desde))); };
+    addEventListener("load", () => (document.fonts ? document.fonts.ready.then(listo, listo) : listo()));
+  })();
+  </script>
   <a class="saltar" href="#participar">Saltar al contenido</a>
 
   <header class="cabecera sp-cab" id="cabecera">

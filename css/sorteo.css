@@ -325,3 +325,82 @@
 @media (prefers-reduced-motion: reduce) {
   .sp-punto, .sp-vivo-ico i, .sp-barra, .sp-heroe-txt > *, .sp-garantias li { animation: none; }
 }
+
+/* ============ TELÓN DE INGRESO: EL TICKET ============
+   Entra girando un ticket como el que recibe el comprador, el número del talón rueda hasta 0001,
+   cae el sello "Sorteo oficial" y, para entrar, el ticket se rasga por la línea punteada.
+   Lo activa el <head> (clases sp-telon-on y sp-telon-espera); el script junto al telón lo retira. */
+.sp-telon { display: none; }
+.sp-telon-on .sp-telon { --u: min(1vmin, 9.5px); display: grid; place-items: center; position: fixed; inset: -15vh 0; z-index: 300; overflow: hidden; perspective: calc(140 * var(--u)); }
+.sp-telon * { pointer-events: none; }
+.sp-telon-espera .sp-heroe *, .sp-telon-espera .sp-heroe *::before, .sp-telon-espera .sp-heroe *::after { animation: none !important; }
+.tk-fondo { position: absolute; inset: 0; background: radial-gradient(ellipse 70vw 70vh at 50% 46%, #2b0a0e 0, #14080a 48%, var(--negro) 82%); }
+.tk-fondo::after { content: ""; position: absolute; left: 50%; top: 46%; width: 150vmax; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(233, 185, 73, .07) 0 5deg, transparent 5deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 0 10%, transparent 50%); mask: radial-gradient(circle, #000 0 10%, transparent 50%);
+  animation: tkAparece 1s ease .9s both, tkGiro 30s linear infinite; }
+@keyframes tkAparece { from { opacity: 0; } }
+@keyframes tkSube { from { opacity: 0; transform: translateY(.45em); } }
+@keyframes tkGiro { to { rotate: 360deg; } }
+.tk-boleto { position: relative; display: flex; width: calc(90 * var(--u)); height: calc(34 * var(--u)); transform: rotate(-4deg); filter: drop-shadow(0 calc(3 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, .65));
+  animation: tkEntra .9s cubic-bezier(.16, 1, .3, 1) .05s both, tkGolpe .3s ease-out 1.78s; }
+@keyframes tkEntra { from { transform: translateY(75vh) rotateX(62deg) rotate(-18deg); } }
+@keyframes tkGolpe { 0% { transform: rotate(-4deg); } 35% { transform: rotate(-4deg) scale(.975); } 100% { transform: rotate(-4deg); } }
+.tk-cuerpo { position: relative; flex: 1; display: flex; align-items: center; gap: calc(3.4 * var(--u)); padding: 0 calc(4 * var(--u)); border-radius: calc(2.2 * var(--u)) 0 0 calc(2.2 * var(--u)); border: 1px solid rgba(255, 255, 255, .08); border-right: 0;
+  background: repeating-linear-gradient(-60deg, rgba(255, 255, 255, .022) 0 calc(.45 * var(--u)), transparent calc(.45 * var(--u)) calc(1.5 * var(--u))), linear-gradient(135deg, #1f1f25, #111114);
+  -webkit-mask: radial-gradient(circle calc(1.9 * var(--u)) at 100% 0, #0000 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle calc(1.9 * var(--u)) at 100% 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle calc(1.9 * var(--u)) at 100% 0, #0000 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle calc(1.9 * var(--u)) at 100% 100%, #0000 97%, #000) bottom / 100% 51% no-repeat; }
+.tk-cuerpo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .13) 50%, transparent 62%) 160% 0 / 260% 100% no-repeat; animation: tkBrillo .8s ease-in-out 1.15s both; }
+@keyframes tkBrillo { to { background-position: -60% 0; } }
+.tk-escudo { flex: none; width: calc(11 * var(--u)); aspect-ratio: 381 / 661; background: url(../assets/escudo-claro.png) center / contain no-repeat; animation: tkAparece .5s ease .45s both; }
+.tk-txt { display: grid; gap: calc(1.1 * var(--u)); }
+.tk-txt small { font: 800 calc(1.7 * var(--u)) / 1 var(--texto); letter-spacing: .3em; text-transform: uppercase; color: var(--oro); animation: tkAparece .5s ease .55s both; }
+.tk-txt b { font: 900 calc(8.4 * var(--u)) / .86 var(--display); text-transform: uppercase; color: var(--blanco); animation: tkSube .6s cubic-bezier(.16, 1, .3, 1) .62s both; }
+.tk-txt b span { display: block; }
+.tk-txt em { font: 600 calc(2 * var(--u)) / 1.25 var(--texto); font-style: normal; color: var(--gris); animation: tkAparece .5s ease .8s both; }
+.tk-estampa { position: absolute; right: calc(3.6 * var(--u)); top: 50%; width: calc(15 * var(--u)); aspect-ratio: 1; margin-top: calc(-7.5 * var(--u)); border-radius: 50%; display: grid; place-items: center; text-align: center;
+  border: calc(.55 * var(--u)) double var(--oro); color: var(--oro); font: 900 calc(2.1 * var(--u)) / 1.05 var(--display); letter-spacing: .08em; text-transform: uppercase; rotate: -14deg;
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(233, 185, 73, .08); animation: tkEstampa .42s cubic-bezier(.3, 1.5, .5, 1) 1.66s both; }
+.tk-estampa i { display: block; font: 900 calc(1.4 * var(--u)) / 1 var(--texto); letter-spacing: .2em; margin: calc(.5 * var(--u)) 0; font-style: normal; opacity: .8; }
+@keyframes tkEstampa { from { scale: 2.6; opacity: 0; } }
+.tk-talon { position: relative; flex: none; width: calc(24 * var(--u)); display: grid; place-content: center; justify-items: center; gap: calc(1.2 * var(--u)); color: #fff;
+  border-left: calc(.4 * var(--u)) dashed rgba(255, 255, 255, .6); border-radius: 0 calc(2.2 * var(--u)) calc(2.2 * var(--u)) 0; background: linear-gradient(160deg, #ec2029, #9c0d15);
+  -webkit-mask: radial-gradient(circle calc(1.9 * var(--u)) at 0 0, #0000 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle calc(1.9 * var(--u)) at 0 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle calc(1.9 * var(--u)) at 0 0, #0000 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle calc(1.9 * var(--u)) at 0 100%, #0000 97%, #000) bottom / 100% 51% no-repeat; }
+.tk-talon small, .tk-talon em { font: 800 calc(1.6 * var(--u)) / 1 var(--texto); letter-spacing: .3em; text-indent: .3em; text-transform: uppercase; opacity: .85; font-style: normal; }
+.tk-num { display: flex; font: 900 calc(8.4 * var(--u)) / 1 var(--display); font-variant-numeric: tabular-nums; }
+.tk-dig { display: block; height: 1em; overflow: hidden; }
+.tk-col { display: flex; flex-direction: column; animation: tkRueda var(--t) cubic-bezier(.2, .7, .2, 1) .4s both; }
+.tk-col i { display: block; height: 1em; font-style: normal; }
+@keyframes tkRueda { from { transform: translateY(0); } to { transform: translateY(calc(var(--n) * -1em)); } }
+/* salida: se rasga por la línea punteada y destapa la página */
+.sp-telon.fuera .tk-fondo { opacity: 0; transition: opacity .5s ease .25s; }
+.sp-telon.fuera .tk-cuerpo { animation: tkRompeA .8s cubic-bezier(.5, 0, .75, 0) both; }
+.sp-telon.fuera .tk-talon { animation: tkRompeB .8s cubic-bezier(.5, 0, .75, 0) both; }
+@keyframes tkRompeA { 0% { transform: none; } 16% { transform: translate(calc(-1.2 * var(--u)), calc(.4 * var(--u))) rotate(-2.5deg); } 100% { transform: translate(-85vw, 45vh) rotate(-30deg); opacity: 0; } }
+@keyframes tkRompeB { 0% { transform: none; } 16% { transform: translate(calc(1.4 * var(--u)), calc(-.6 * var(--u))) rotate(4deg); } 100% { transform: translate(75vw, -55vh) rotate(36deg); opacity: 0; } }
+/* en el celular el ticket se para: cuerpo arriba, talón abajo */
+@media (max-width: 640px) {
+  .sp-telon-on .sp-telon { --u: 1vw; }
+  .tk-boleto { flex-direction: column; width: calc(66 * var(--u)); height: auto; }
+  .tk-cuerpo { flex-direction: column; justify-content: center; text-align: center; gap: calc(3 * var(--u)); padding: calc(8 * var(--u)) calc(5 * var(--u)) calc(26 * var(--u)); border: 1px solid rgba(255, 255, 255, .08); border-bottom: 0; border-radius: calc(3 * var(--u)) calc(3 * var(--u)) 0 0;
+    -webkit-mask: radial-gradient(circle calc(2.8 * var(--u)) at 0 100%, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(2.8 * var(--u)) at 100% 100%, #0000 97%, #000) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle calc(2.8 * var(--u)) at 0 100%, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(2.8 * var(--u)) at 100% 100%, #0000 97%, #000) right / 51% 100% no-repeat; }
+  .tk-escudo { width: calc(17 * var(--u)); }
+  .tk-txt { justify-items: center; gap: calc(2 * var(--u)); }
+  .tk-txt b { font-size: calc(15 * var(--u)); }
+  .tk-txt small { font-size: calc(2.7 * var(--u)); }
+  .tk-txt em { font-size: calc(3.3 * var(--u)); }
+  .tk-estampa { left: 50%; right: auto; top: auto; bottom: calc(4 * var(--u)); width: calc(20 * var(--u)); margin: 0 0 0 calc(-10 * var(--u)); font-size: calc(2.9 * var(--u)); }
+  .tk-estampa i { font-size: calc(1.9 * var(--u)); }
+  .tk-talon { width: auto; padding: calc(5 * var(--u)) 0 calc(6 * var(--u)); gap: calc(2 * var(--u)); border-left: 0; border-top: calc(.6 * var(--u)) dashed rgba(255, 255, 255, .6); border-radius: 0 0 calc(3 * var(--u)) calc(3 * var(--u));
+    -webkit-mask: radial-gradient(circle calc(2.8 * var(--u)) at 0 0, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(2.8 * var(--u)) at 100% 0, #0000 97%, #000) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle calc(2.8 * var(--u)) at 0 0, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(2.8 * var(--u)) at 100% 0, #0000 97%, #000) right / 51% 100% no-repeat; }
+  .tk-num { font-size: calc(15 * var(--u)); }
+  .tk-talon small, .tk-talon em { font-size: calc(2.6 * var(--u)); }
+  .sp-telon.fuera .tk-cuerpo { animation-name: tkRompeAc; }
+  .sp-telon.fuera .tk-talon { animation-name: tkRompeBc; }
+}
+@keyframes tkRompeAc { 0% { transform: none; } 16% { transform: translate(calc(-.6 * var(--u)), calc(-1.2 * var(--u))) rotate(-2.5deg); } 100% { transform: translate(-30vw, -85vh) rotate(-22deg); opacity: 0; } }
+@keyframes tkRompeBc { 0% { transform: none; } 16% { transform: translate(calc(.8 * var(--u)), calc(1.4 * var(--u))) rotate(4deg); } 100% { transform: translate(30vw, 70vh) rotate(26deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sp-telon-on .sp-telon { display: none; } }
