@@ -12,7 +12,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
-  doc, getDoc, onSnapshot, collection, query, orderBy, limit, writeBatch, updateDoc, setDoc, deleteDoc, deleteField, FieldPath, runTransaction, getDocFromServer
+  doc, getDoc, onSnapshot, collection, query, orderBy, limit, writeBatch, updateDoc, setDoc, deleteDoc, deleteField, FieldPath, runTransaction, getDocFromServer, arrayUnion, arrayRemove
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 // Configuración PÚBLICA de la app web (no es secreta: la seguridad la dan las reglas de Firestore)
@@ -40,6 +40,9 @@ const canon = v => {
   return JSON.stringify(v === undefined ? null : v);
 };
 const limpio = v => JSON.parse(JSON.stringify(v ?? null));
+// una edición hecha desde un equipo atrasado puede dejar dos versiones del mismo movimiento o
+// noticia: vale la última agregada, y la próxima subida de un administrador quita la otra
+const unicosPorId = lista => { const m = new Map(), sinId = []; (lista || []).forEach(x => { if (x && x.id != null) { m.delete(x.id); m.set(x.id, x); } else sinId.push(x); }); return [...sinId, ...m.values()]; };
 const reemplazarEnSitio = (viejo, nuevo) => { Object.keys(viejo).forEach(k => { if (!(k in nuevo)) delete viejo[k]; }); Object.assign(viejo, nuevo); return viejo; };
 const sufijo = () => Math.random().toString(36).slice(2, 8);
 const esMapa = v => !!v && typeof v === "object" && !Array.isArray(v);
@@ -176,20 +179,41 @@ function camposCambiados(antes, ahora, prof = 3, pre = [], out = []) {
   });
   return out;
 }
+/* Listas que se guardan como conjunto: los movimientos de la tesorería y las noticias. No se
+   reescriben enteras (un equipo atrasado borraba así lo que otros habían registrado): se manda
+   "agregar estos" (arrayUnion) y "quitar estos" (arrayRemove), y la nube lo aplica sobre la lista
+   que tenga en ese momento. Editar = quitar la versión anterior + agregar la nueva. El orden de la
+   lista no importa: tesorería y noticias se ordenan por fecha al mostrarse. */
+const CONJUNTOS = {
+  "club/privado": ["tesoreria.movs"],
+  "club/datos": ["noticias", "club.noticiasImportadas"],
+  "publico/noticias": ["lista"]
+};
+const anidar = (camino, v) => camino.reduceRight((o, k) => ({ [k]: o }), v);
 function opEscritura(ruta, data) {
   const previo = espejo.get(ruta);
   // documento que este equipo aún no vio: las fichas públicas se arman enteras aquí; lo demás se
   // fusiona, por si ya existía en la nube con datos que este equipo no conoce
-  if (previo === undefined) return ruta.startsWith("publico/") ? ["set", ruta, data] : ["fusion", ruta, data];
-  const cambios = camposCambiados(JSON.parse(previo), data);
-  if (!cambios.length) return null;
-  const parcial = {};
-  cambios.forEach(([camino, v]) => {
-    let o = parcial;
-    camino.slice(0, -1).forEach(k => { o = o[k] || (o[k] = {}); });
-    o[camino[camino.length - 1]] = v;
+  if (previo === undefined) return [ruta.startsWith("publico/") ? ["set", ruta, data] : ["fusion", ruta, data]];
+  const antes = JSON.parse(previo), conjuntos = CONJUNTOS[ruta] || [], ops = [], cambios = [];
+  camposCambiados(antes, data).forEach(([camino, v]) => {
+    const viejo = camino.reduce((o, k) => (o == null ? undefined : o[k]), antes);
+    if (!conjuntos.includes(camino.join(".")) || !Array.isArray(v) || !Array.isArray(viejo)) { cambios.push([camino, v]); return; }
+    const cv = new Set(viejo.map(canon)), cn = new Set(v.map(canon)), fp = [new FieldPath(...camino)];
+    const quitar = viejo.filter(x => !cn.has(canon(x))), poner = v.filter(x => !cv.has(canon(x)));
+    if (quitar.length) ops.push(["merge", ruta, anidar(camino, arrayRemove(...quitar)), fp]);
+    if (poner.length) ops.push(["merge", ruta, anidar(camino, arrayUnion(...poner)), fp]);
   });
-  return ["merge", ruta, parcial, cambios.map(([camino]) => new FieldPath(...camino))];
+  if (cambios.length) {
+    const parcial = {};
+    cambios.forEach(([camino, v]) => {
+      let o = parcial;
+      camino.slice(0, -1).forEach(k => { o = o[k] || (o[k] = {}); });
+      o[camino[camino.length - 1]] = v;
+    });
+    ops.unshift(["merge", ruta, parcial, cambios.map(([camino]) => new FieldPath(...camino))]);
+  }
+  return ops;
 }
 N._camposCambiados = camposCambiados; // para revisar desde la consola
 N._leerServidor = ruta => getDocFromServer(doc(db, ruta)).then(s => s.exists() ? s.data() : null); // revisión: lo que hay en la nube
@@ -240,8 +264,7 @@ async function subir() {
   docs.forEach((data, ruta) => {
     const c = canon(data);
     if (espejo.get(ruta) === c || !puedeEscribir(ruta)) return;
-    const op = opEscritura(ruta, data);
-    if (op) ops.push(op);
+    ops.push(...opEscritura(ruta, data));
     espejo.set(ruta, c); aplicarParte(ruta, data);
   });
   [...espejo.keys()].forEach(ruta => {
@@ -268,13 +291,17 @@ function ensamblar() {
     d.v = partes.datos.v || 2;
     d.club = Object.assign(d.club || {}, partes.datos.club || {});
     d.semillaVista = partes.datos.semillaVista || {};
-    d.noticias = Array.isArray(partes.datos.noticias) ? limpio(partes.datos.noticias) : [];
+    d.noticias = Array.isArray(partes.datos.noticias) ? unicosPorId(limpio(partes.datos.noticias)) : [];
     const cel = (partes.privado && partes.privado.celulares) || {};
     const nuevos = sociosDe(partes.datos).map(a => ({ ...a, celular: cel[a.id] || "" }));
     const porId = new Map((d.asociados || []).map(a => [a.id, a]));
     d.asociados = nuevos.map(a => porId.has(a.id) ? reemplazarEnSitio(porId.get(a.id), a) : a);
   }
-  if (partes.privado) d.tesoreria = limpio(partes.privado.tesoreria || { movs: [] });
+  if (partes.privado) {
+    const t = limpio(partes.privado.tesoreria || { movs: [] });
+    t.movs = unicosPorId(Array.isArray(t.movs) ? t.movs : []);
+    d.tesoreria = t;
+  }
   const sincronizarLista = (lista, mapa, armar) => {
     const porId = new Map((lista || []).map(x => [x.id, x]));
     return [...mapa.values()].map(x => { const nuevo = armar(x); return porId.has(nuevo.id) ? reemplazarEnSitio(porId.get(nuevo.id), nuevo) : nuevo; });
