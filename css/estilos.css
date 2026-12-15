@@ -709,14 +709,19 @@ mark { background: rgba(233, 185, 73, .35); color: #fff; border-radius: 3px; pad
 .jc-info .mini { margin: 4px 0 0; }
 
 /* modal y avisos */
-.modal-fondo { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(5, 5, 7, .7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; transition: opacity .25s; }
+/* La ventana mide lo que de verdad se ve: --vv-alto y --vv-arriba los pone LO.modal con
+   visualViewport (en el celular descuenta la barra del navegador y el teclado). Si el contenido no
+   entra, se desplaza el cuerpo de la ventana; el título y los botones quedan siempre a la vista. */
+.modal-fondo { position: fixed; left: 0; right: 0; top: var(--vv-arriba, 0); height: var(--vv-alto, 100%); z-index: 80; display: grid; place-items: center; padding: 16px; padding-bottom: calc(16px + var(--seguro-abajo)); overflow-y: auto; overscroll-behavior: contain; background: rgba(5, 5, 7, .7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; transition: opacity .25s; }
 .modal-fondo.in { opacity: 1; }
-.modal { width: 100%; max-width: 460px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; border-radius: 22px; background: #17171b; border: 1px solid var(--linea-2); box-shadow: 0 40px 100px -30px rgba(0, 0, 0, .9); transform: translateY(16px) scale(.98); transition: transform .3s var(--curva); }
+.modal { width: 100%; max-width: 460px; max-height: calc(100vh - 32px); max-height: calc(var(--vv-alto, 100dvh) - 32px - var(--seguro-abajo)); min-height: 0; display: flex; flex-direction: column; border-radius: 22px; background: #17171b; border: 1px solid var(--linea-2); box-shadow: 0 40px 100px -30px rgba(0, 0, 0, .9); transform: translateY(16px) scale(.98); transition: transform .3s var(--curva); }
 .modal-fondo.in .modal { transform: none; }
 .modal.modal-ancho { max-width: 640px; }
+.modal:focus { outline: none; }
+.modal-cab, .modal-pie { flex-shrink: 0; }
 .modal-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 20px 6px; }
 .modal-cab h3 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 1.5rem; }
-.modal-cuerpo { padding: 10px 20px; overflow-y: auto; }
+.modal-cuerpo { flex: 1 1 auto; min-height: 0; padding: 10px 20px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .modal-pie { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 14px 20px 18px; border-top: 1px solid var(--linea); }
 .texto-modal { color: #d6cfc8; }
 .mensaje { white-space: pre-wrap; font: 500 .9rem/1.5 var(--texto); padding: 14px; border-radius: 12px; background: #0e0e11; border: 1px solid var(--linea-2); }
@@ -822,7 +827,19 @@ mark { background: rgba(233, 185, 73, .35); color: #fff; border-radius: 3px; pad
   .boletos { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
   .b-num { font-size: 1.3rem; }
   .modal-pie .btn { flex: 1; }
+  /* ventanas en el celular: más aire para el contenido */
+  .modal-fondo { padding: 10px; padding-bottom: calc(10px + var(--seguro-abajo)); }
+  .modal { max-height: calc(100vh - 20px); max-height: calc(var(--vv-alto, 100dvh) - 20px - var(--seguro-abajo)); border-radius: 18px; }
+  .modal-cab { padding: 14px 16px 4px; }
+  .modal-cab h3 { font-size: 1.25rem; }
+  .modal-cuerpo { padding: 8px 16px; }
+  .modal-pie { padding: 10px 16px 12px; }
+  /* un botón con texto largo baja a dos líneas en vez de empujar la página hacia el costado */
+  .btn { white-space: normal; max-width: 100%; text-align: center; }
+  .lista-pie .btn { flex: 1 1 100%; }
 }
+/* red de seguridad: nada del panel puede ensanchar la pantalla del celular */
+body.modo-app { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .rv { opacity: 1; transform: none; }

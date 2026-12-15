@@ -295,19 +295,28 @@
     setTimeout(() => { t.classList.remove("in"); setTimeout(() => t.remove(), 400); }, 3400);
   };
 
+  const tactil = () => matchMedia("(hover: none) and (pointer: coarse)").matches;
   LO.modal = ({ titulo, html, ancho = "", alAbrir, acciones = [{ t: "Cerrar", v: null }] }) => new Promise(res => {
     const prev = document.activeElement;
     const m = document.createElement("div");
     m.className = "modal-fondo";
-    m.innerHTML = `<div class="modal ${ancho}" role="dialog" aria-modal="true" aria-label="${U.esc(titulo)}">
+    m.innerHTML = `<div class="modal ${ancho}" role="dialog" aria-modal="true" tabindex="-1" aria-label="${U.esc(titulo)}">
       <header class="modal-cab"><h3>${titulo}</h3><button class="btn-icono" data-cerrar aria-label="Cerrar">${LO.ico("x")}</button></header>
       <div class="modal-cuerpo">${html}</div>
       ${acciones.length ? `<footer class="modal-pie">${acciones.map((a, i) => `<button class="btn ${a.clase || (i === acciones.length - 1 ? "btn-rojo" : "btn-suave")}" data-acc="${i}">${a.t}</button>`).join("")}</footer>` : ""}
     </div>`;
     document.body.appendChild(m);
     document.body.classList.add("sin-scroll");
+    // la ventana mide lo que se ve de verdad (en el celular: sin la barra del navegador ni el teclado)
+    const vv = window.visualViewport;
+    const medir = () => { if (!vv) return; m.style.setProperty("--vv-alto", Math.round(vv.height) + "px"); m.style.setProperty("--vv-arriba", Math.round(vv.offsetTop) + "px"); };
+    medir();
+    if (vv) { vv.addEventListener("resize", medir); vv.addEventListener("scroll", medir); }
+    // al escribir en el celular, el campo queda a la vista cuando sube el teclado
+    m.addEventListener("focusin", e => { if (tactil() && e.target.matches("input, select, textarea")) setTimeout(() => e.target.scrollIntoView({ block: "center", behavior: "smooth" }), 320); });
     requestAnimationFrame(() => m.classList.add("in"));
     const cerrar = v => {
+      if (vv) { vv.removeEventListener("resize", medir); vv.removeEventListener("scroll", medir); }
       m.classList.remove("in");
       document.body.classList.remove("sin-scroll");
       setTimeout(() => m.remove(), 250);
@@ -327,8 +336,9 @@
     });
     m.cerrar = cerrar;
     alAbrir && alAbrir(m, cerrar);
-    const foco = m.querySelector("input,select,textarea") || m.querySelector("[data-acc]");
-    setTimeout(() => foco && foco.focus(), 60);
+    // en el celular no se enfoca un campo al abrir: el teclado saldría solo y taparía media ventana
+    const foco = (!tactil() && (m.querySelector("input,select,textarea") || m.querySelector("[data-acc]"))) || m.querySelector(".modal");
+    setTimeout(() => foco && foco.focus({ preventScroll: true }), 60);
   });
 
   LO.confirmar = (titulo, texto, si = "Confirmar", clase = "btn-rojo") =>
