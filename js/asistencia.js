@@ -81,17 +81,17 @@
     const mes = U.mesLabel(ym).split(" ")[0].toLowerCase();
     const lista = Store.data.asociados.filter(a => (soloId ? a.id === soloId : a.activo));
     const limite = [], cerca = [], tardes = [];
-    const quien = x => `${U.nombreCorto(x.a.nombre)} (${x.k})`;
+    const quien = x => `${U.nombreDe(x.a.nombre)} (${x.k})`;
     lista.forEach(a => {
       const r = A.resumen(a, js);
       if (r.ausencias >= 3) limite.push({ a, k: r.ausencias });
       else if (r.ausencias === 2 && ym === U.mesActual()) cerca.push({ a, k: 2 });
       js.forEach(j => {
-        if (A.estado(a, j) === "A") out.push({ n: j.tipo === "reto" ? 3 : 2, ico: "flag", a, t: `${U.nombreCorto(a.nombre)} dijo "APTO" y no fue (${U.fechaCorta(j.fecha)})`, d: `Norma deportiva 15: falta ${j.tipo === "reto" ? "grave (reto oficial)" : "leve (partido recreativo)"}.` });
+        if (A.estado(a, j) === "A") out.push({ n: j.tipo === "reto" ? 3 : 2, ico: "flag", a, t: `${U.nombreDe(a.nombre)} dijo "APTO" y no fue (${U.fechaCorta(j.fecha)})`, d: `Norma deportiva 15: falta ${j.tipo === "reto" ? "grave (reto oficial)" : "leve (partido recreativo)"}.` });
       });
       if (r.T >= 2) tardes.push({ a, k: r.T });
       const c = A.cumpleInfo(a);
-      if (c && c.dias <= 30) out.push({ n: 0, ico: "cake", a, cumple: c, t: `Cumpleaños de ${U.nombreCorto(a.nombre)}: ${U.fechaCorta(c.fecha)}`, d: `${c.ok ? "Cumple" : "Aún no cumple"} el requisito de 3 partidos previos (${Math.min(c.partidos, 3)}/3). Homenaje: lunes ${U.parse(c.lunes).getDate()} o viernes ${U.parse(c.viernes).getDate()} de ${U.MESES[U.parse(c.fecha).getMonth()]}.` });
+      if (c && c.dias <= 30) out.push({ n: 0, ico: "cake", a, cumple: c, t: `Cumpleaños de ${U.nombreDe(a.nombre)}: ${U.fechaCorta(c.fecha)}`, d: `${c.ok ? "Cumple" : "Aún no cumple"} el requisito de 3 partidos previos (${Math.min(c.partidos, 3)}/3). Homenaje: lunes ${U.parse(c.lunes).getDate()} o viernes ${U.parse(c.viernes).getDate()} de ${U.MESES[U.parse(c.fecha).getMonth()]}.` });
     });
     const regla = "Reglas de WhatsApp, motivos de salida 1: tres ausencias (continuas o discontinuas) en un mes implican el retiro del grupo, con opción a reingresar.";
     if (soloId) {
@@ -101,7 +101,7 @@
     } else {
       limite.sort((x, y) => y.k - x.k); cerca.sort((x, y) => x.a.nombre.localeCompare(y.a.nombre, "es")); tardes.sort((x, y) => y.k - x.k);
       if (limite.length) out.push({ n: 3, ico: "alert", t: `${limite.length} con 3 o más ausencias en ${mes}`, d: `${limite.map(quien).join(", ")}. ${regla}` });
-      if (cerca.length) out.push({ n: 2, ico: "alert", t: `${cerca.length} a una ausencia del límite`, d: `${cerca.map(x => U.nombreCorto(x.a.nombre)).join(", ")}: llevan 2 ausencias en ${mes}.` });
+      if (cerca.length) out.push({ n: 2, ico: "alert", t: `${cerca.length} a una ausencia del límite`, d: `${cerca.map(x => U.nombreDe(x.a.nombre)).join(", ")}: llevan 2 ausencias en ${mes}.` });
       if (tardes.length) out.push({ n: 1, ico: "clock", t: `${tardes.length} con tardanzas reiteradas`, d: `${tardes.map(quien).join(", ")}. Los retrasos injustificados que alteran la programación son falta leve.` });
     }
     if (!soloId && ym <= U.mesActual()) {
@@ -213,7 +213,7 @@
       <div class="kpis">
         <div class="kpi"><span>Jornadas</span><b>${js.length}</b><small>${js.filter(j => j.tipo === "recreativo").length} recreativas</small></div>
         <div class="kpi"><span>Asistencia promedio</span><b>${prom ?? "—"}${prom != null ? "%" : ""}</b><small>de los asociados activos</small></div>
-        <div class="kpi"><span>Más constante</span><b class="kpi-nombre">${top ? esc(U.nombreCorto(top.a.nombre)) : "—"}</b><small>${top ? `${top.r.asistio} de ${top.r.total} jornadas` : "sin datos"}</small></div>
+        <div class="kpi"><span>Más constante</span><b class="kpi-nombre">${top ? esc(U.nombreDe(top.a.nombre)) : "—"}</b><small>${top ? `${top.r.asistio} de ${top.r.total} jornadas` : "sin datos"}</small></div>
         <div class="kpi ${alertas.some(a => a.n >= 3) ? "kpi-alerta" : ""}"><span>Alertas del reglamento</span><b>${alertas.filter(a => a.n >= 2).length}</b><small>${alertas.length} avisos en total</small></div>
       </div>
       <div class="rejilla-2 rejilla-cal">
@@ -387,7 +387,7 @@
       </div>
       <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("alert")} Mis avisos</h2></header>${A.htmlAlertas(A.alertas(mesVista, yo.id))}</section>
       <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("trophy")} Los más constantes de ${U.mesLabel(mesVista).toLowerCase()}</h2></header>
-        <ol class="ranking">${ranking.slice(0, 10).map((x, i) => `<li class="${x.a.id === yo.id ? "yo" : ""}"><span class="pos">${i + 1}</span><span class="avatar xs">${U.iniciales(x.a.nombre)}</span><span class="nom">${esc(U.nombreCorto(x.a.nombre))}</span><span class="barra"><i style="width:${x.r.pct ?? 0}%"></i></span><b>${x.r.pct ?? 0}%</b></li>`).join("") || `<li class="mini">Aún no hay jornadas este mes.</li>`}</ol>
+        <ol class="ranking">${ranking.slice(0, 10).map((x, i) => `<li class="${x.a.id === yo.id ? "yo" : ""}"><span class="pos">${i + 1}</span><span class="avatar xs">${U.iniciales(x.a.nombre)}</span><span class="nom">${esc(U.nombreDe(x.a.nombre))}</span><span class="barra"><i style="width:${x.r.pct ?? 0}%"></i></span><b>${x.r.pct ?? 0}%</b></li>`).join("") || `<li class="mini">Aún no hay jornadas este mes.</li>`}</ol>
       </section>`;
     cont.onclick = e => { const b = e.target.closest("[data-mes]"); if (b) { mesVista = U.mesMover(mesVista, +b.dataset.mes); vistaPropia(cont, yo, A.delMes(mesVista)); } };
   }
@@ -424,8 +424,8 @@
       const espera = pres.slice(grupos.length * 6);
       let nota = "";
       if (n === 13 || n === 14) nota = `<p class="nota-regla">${ico("book")} Regla 18: con ${n} jugadores, el primer partido es 6 vs 6 con los 12 primeros. Si no llega nadie más, el segundo se juega 7 vs 7.</p>`;
-      return `<div class="equipos">${grupos.map((g, i) => `<div class="equipo"><h4>Equipo ${i + 1}</h4><ol start="${i * 6 + 1}">${g.map(a => `<li>${esc(U.nombreCorto(a.nombre))}</li>`).join("")}</ol></div>`).join("")}
-        ${espera.length ? `<div class="equipo espera"><h4>En espera · faltan ${6 - espera.length}</h4><ol start="${grupos.length * 6 + 1}">${espera.map(a => `<li>${esc(U.nombreCorto(a.nombre))}</li>`).join("")}</ol></div>` : ""}</div>
+      return `<div class="equipos">${grupos.map((g, i) => `<div class="equipo"><h4>Equipo ${i + 1}</h4><ol start="${i * 6 + 1}">${g.map(a => `<li>${esc(U.nombreDe(a.nombre))}</li>`).join("")}</ol></div>`).join("")}
+        ${espera.length ? `<div class="equipo espera"><h4>En espera · faltan ${6 - espera.length}</h4><ol start="${grupos.length * 6 + 1}">${espera.map(a => `<li>${esc(U.nombreDe(a.nombre))}</li>`).join("")}</ol></div>` : ""}</div>
         ${nota}
         ${grupos.length >= 2 ? `<ol class="fixture"><li><b>1er partido:</b> Equipo 1 vs Equipo 2</li>${grupos.length >= 3 ? `<li><b>2°:</b> ganador vs Equipo 3</li><li><b>3°:</b> ambos perdedores</li><li><b>4°:</b> ambos ganadores</li>` : ""}<li class="mini">Empate: moneda al aire (norma 6).</li></ol>` : ""}`;
     };

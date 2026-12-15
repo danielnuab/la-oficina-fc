@@ -43,6 +43,10 @@
   U.dniNormal = s => String(s || "").replace(/[\s.\-]/g, "").toUpperCase();
   U.dniValido = s => /^\d{8}$/.test(s) || /^[0-9A-Z]{9,12}$/.test(s);
   // nombre que se muestra en la consulta pública: primer nombre e inicial del apellido ("Daniel N.")
+  // dentro del panel cada asociado va con su nombre completo, tal como figura en Asociados: el corto
+  // adivinaba y a quien usa su segundo nombre lo dejaba irreconocible ("Luis López" por Luis Alejandro
+  // López Paredes). El corto queda solo para lo público (talonario web, consulta por DNI)
+  U.nombreDe = n => String(n || "").trim().replace(/\s+/g, " ");
   U.nombreReservado = n => { const p = U.nombreCorto(n).split(" ").filter(Boolean); return p.length > 1 ? `${U.cap(p[0])} ${p[1][0].toUpperCase()}.` : U.cap(p[0] || ""); };
   // SHA-256 sincrónico (el panel lo usa dentro de un lote de escritura, sin esperas)
   U.sha256 = (() => {

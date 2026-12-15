@@ -34,7 +34,7 @@
   // talonarios u otros bloques con los que se cruzaría el rango [d, h] (salvo el del propio asociado)
   R.choques = (r, d, h, salvo) => {
     const out = Object.entries(r.talonarios).filter(([id, t]) => id !== salvo && t.desde <= h && d <= t.hasta)
-      .map(([id, t]) => { const a = Store.asociado(id); return `${a ? U.nombreCorto(a.nombre) : "otro talonario"} (${R.fmt(r, t.desde)}–${R.fmt(r, t.hasta)})`; });
+      .map(([id, t]) => { const a = Store.asociado(id); return `${a ? U.nombreDe(a.nombre) : "otro talonario"} (${R.fmt(r, t.desde)}–${R.fmt(r, t.hasta)})`; });
     if (r.web && r.web.desde <= h && d <= r.web.hasta) out.push(`la venta web (${R.fmt(r, r.web.desde)}–${R.fmt(r, r.web.hasta)})`);
     return out;
   };
@@ -107,7 +107,7 @@
     const orden = [top[1], top[0], top[2]];
     return `<div class="podio">${orden.map((x, i) => x ? `<div class="escalon e${[2, 1, 3][i]}">
       <span class="avatar ${i === 1 ? "lg" : ""}">${U.iniciales(x.a.nombre)}</span>
-      <b>${esc(U.nombreCorto(x.a.nombre))}</b><small>${x.vendidos} números</small>
+      <b>${esc(U.nombreDe(x.a.nombre))}</b><small>${x.vendidos} números</small>
       <div class="bloque"><span>${[2, 1, 3][i]}</span></div></div>` : `<div class="escalon vacio"></div>`).join("")}</div>`;
   };
 
@@ -217,7 +217,7 @@
     const sin = Store.activos().filter(a => !r.talonarios[a.id]);
     if (!sin.length) return LO.toast("Todos los asociados activos ya tienen talonario");
     const max = R.ultimo(r); // después del último talonario y del bloque web
-    const ok = await LO.confirmar("Entregar talonarios", `Se entregarán ${r.porAsociado} números a ${sin.length} asociado${sin.length > 1 ? "s" : ""} sin talonario (${sin.map(a => U.nombreCorto(a.nombre)).join(", ")}), a partir del número ${R.fmt(r, max + 1)}.`, "Entregar");
+    const ok = await LO.confirmar("Entregar talonarios", `Se entregarán ${r.porAsociado} números a ${sin.length} asociado${sin.length > 1 ? "s" : ""} sin talonario (${sin.map(a => U.nombreDe(a.nombre)).join(", ")}), a partir del número ${R.fmt(r, max + 1)}.`, "Entregar");
     if (!ok) return;
     sin.forEach((a, i) => { r.talonarios[a.id] = { desde: max + i * r.porAsociado + 1, hasta: max + (i + 1) * r.porAsociado }; });
     Store.registrar(`Entregó ${sin.length} talonarios nuevos en la ${r.titulo}`); Store.guardar();
@@ -249,7 +249,7 @@
       return out;
     };
     const res = await LO.modal({
-      titulo: nuevo ? "Asignar talonario" : `Numeración de ${esc(U.nombreCorto(a ? a.nombre : "asociado"))}`,
+      titulo: nuevo ? "Asignar talonario" : `Numeración de ${esc(U.nombreDe(a ? a.nombre : "asociado"))}`,
       html: `<form class="form-grid" onsubmit="return false">
           ${nuevo ? `<label class="campo col-2"><span>Asociado</span><select class="select" name="aid">${sin.map(x => `<option value="${x.id}">${esc(x.nombre)}${x.activo ? "" : " · inactivo"}</option>`).join("")}</select></label>` : ""}
           <label class="campo"><span>Desde el número</span><input type="number" name="desde" min="1" step="1" inputmode="numeric" value="${t.desde}"></label>
@@ -428,13 +428,13 @@
         <div class="tabla-scroll"><table class="tabla">
           <thead><tr><th>Asociado</th><th>Números</th><th>Avance</th><th class="num">Por cobrar</th><th class="num">Por rendir</th><th class="num">Rendido</th><th></th></tr></thead>
           <tbody>${tabla.length ? "" : `<tr><td colspan="7" class="tal-vacio">${ico("ticket")} Esta rifa aún no tiene talonarios. Usa "Asignar talonario" para fijar la numeración de cada asociado, o "Entregar" para repartir a todos los activos de una vez.</td></tr>`}${tabla.map(f => `<tr>
-            <td><a class="celda-nombre" href="#/panel/talonario/${r.id}.${f.id}"><span class="avatar xs">${U.iniciales(f.a.nombre)}</span>${esc(U.nombreCorto(f.a.nombre))}</a></td>
+            <td><a class="celda-nombre" href="#/panel/talonario/${r.id}.${f.id}"><span class="avatar xs">${U.iniciales(f.a.nombre)}</span>${esc(U.nombreDe(f.a.nombre))}</a></td>
             <td class="mono">${R.fmt(r, f.t.desde)}–${R.fmt(r, f.t.hasta)}</td>
             <td><div class="avance"><span class="barra apilada"><i class="b-ok" style="width:${100 * f.R / f.asignados}%"></i><i class="b-info" style="width:${100 * f.C / f.asignados}%"></i><i class="b-warn" style="width:${100 * f.V / f.asignados}%"></i></span><b>${f.vendidos}/${f.asignados}</b></div></td>
             <td class="num">${f.porCobrar ? U.soles(f.porCobrar) : "—"}</td>
             <td class="num">${f.porRendir ? `<b class="txt-info">${U.soles(f.porRendir)}</b>` : "—"}</td>
             <td class="num">${f.rendido ? U.soles(f.rendido) : "—"}</td>
-            <td class="acciones-fila">${cerrada ? "" : `<button class="btn-icono" data-tal-editar="${f.id}" title="Cambiar la numeración" aria-label="Cambiar la numeración de ${esc(U.nombreCorto(f.a.nombre))}">${ico("edit")}</button>`}<a class="btn btn-suave btn-sm" href="#/panel/talonario/${r.id}.${f.id}">${ico("ticket")}<span>Talonario</span></a>${f.C ? `<button class="btn btn-verde btn-sm" data-rendir="${f.id}">${ico("check")}<span>Rendición</span></button>` : ""}</td>
+            <td class="acciones-fila">${cerrada ? "" : `<button class="btn-icono" data-tal-editar="${f.id}" title="Cambiar la numeración" aria-label="Cambiar la numeración de ${esc(U.nombreDe(f.a.nombre))}">${ico("edit")}</button>`}<a class="btn btn-suave btn-sm" href="#/panel/talonario/${r.id}.${f.id}">${ico("ticket")}<span>Talonario</span></a>${f.C ? `<button class="btn btn-verde btn-sm" data-rendir="${f.id}">${ico("check")}<span>Rendición</span></button>` : ""}</td>
           </tr>`).join("")}</tbody></table></div>
         <div class="leyenda"><span><i class="punto e-ok"></i>Rendido al tesorero</span><span><i class="punto e-info"></i>Cobrado, por rendir</span><span><i class="punto e-warn"></i>Vendido, por cobrar</span></div>
       </section>`;
@@ -493,7 +493,7 @@
     cont.innerHTML = `
       <div class="vista-cab">
         <div>${admin ? `<a class="volver" href="#/panel/rifas/${r.id}">${ico("chevL")} Rifas</a>` : misRifas.length > 1 ? `<select class="select sel-mis-rifas" data-mis-rifas aria-label="Elegir rifa">${misRifas.map(x => `<option value="${x.id}" ${x.id === r.id ? "selected" : ""}>${esc(x.titulo)}${x.sorteo ? " · sorteada" : ""}</option>`).join("")}</select>` : `<p class="ceja">${esc(r.titulo)}</p>`}
-          <h1>${aid === yo ? "Mi talonario" : "Talonario de " + esc(U.nombreCorto(a.nombre))}</h1>
+          <h1>${aid === yo ? "Mi talonario" : "Talonario de " + esc(U.nombreDe(a.nombre))}</h1>
           <p class="sub">Números ${R.fmt(r, t.desde)} al ${R.fmt(r, t.hasta)} · ${U.soles(r.precio)} cada uno · sorteo ${U.fechaLarga(r.fechaSorteo)}</p></div>
         <div class="acciones-cab">${admin && !cerrada ? `<button class="btn btn-suave" data-tal-editar>${ico("edit")}<span>Cambiar numeración</span></button>` : ""}<button class="btn btn-suave" data-compartir>${ico("msg")}<span>Copiar avance para WhatsApp</span></button></div>
       </div>
@@ -608,7 +608,7 @@
 
     const tarjetaGanador = z => {
       const p = r.premios.find(q => q.id === z.premioId);
-      return `<div class="ganador-card"><span class="lugar">${r.premios.indexOf(p) + 1}°</span><div><b>${esc(p ? p.nombre : "Premio")}</b><small>Número <strong>${R.fmt(r, z.n)}</strong> · ${esc(z.comprador)} · vendió ${esc(R.nombreVendedor(r, z.vendedorId, z.n, true))}</small></div></div>`;
+      return `<div class="ganador-card"><span class="lugar">${r.premios.indexOf(p) + 1}°</span><div><b>${esc(p ? p.nombre : "Premio")}</b><small>Número <strong>${R.fmt(r, z.n)}</strong> · ${esc(z.comprador)} · vendió ${esc(R.nombreVendedor(r, z.vendedorId, z.n))}</small></div></div>`;
     };
     const pintar = () => {
       const p = siguiente();

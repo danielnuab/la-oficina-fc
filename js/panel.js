@@ -252,7 +252,7 @@
           <section class="tarjeta">${LO.Rifa.htmlCampus()}
             ${LO.Agenda.htmlPanel()}
             <h3 class="sub-tarjeta">${ico("cake")} Cumpleaños cercanos</h3>
-            ${cumples.length ? `<ul class="cumples">${cumples.slice(0, 5).map(x => `<li><span class="avatar xs">${U.iniciales(x.a.nombre)}</span><span>${esc(U.nombreCorto(x.a.nombre))}<small>${U.fechaCorta(x.c.fecha)} · ${x.c.dias === 0 ? "¡hoy!" : `en ${x.c.dias} días`}</small></span><b class="${x.c.ok ? "txt-ok" : "txt-warn"}">${Math.min(3, x.c.partidos)}/3</b></li>`).join("")}</ul>` : `<p class="mini">Registra las fechas de cumpleaños en Asociados para ver aquí quién cumple el requisito del homenaje.</p>`}
+            ${cumples.length ? `<ul class="cumples">${cumples.slice(0, 5).map(x => `<li><span class="avatar xs">${U.iniciales(x.a.nombre)}</span><span>${esc(U.nombreDe(x.a.nombre))}<small>${U.fechaCorta(x.c.fecha)} · ${x.c.dias === 0 ? "¡hoy!" : `en ${x.c.dias} días`}</small></span><b class="${x.c.ok ? "txt-ok" : "txt-warn"}">${Math.min(3, x.c.partidos)}/3</b></li>`).join("")}</ul>` : `<p class="mini">Registra las fechas de cumpleaños en Asociados para ver aquí quién cumple el requisito del homenaje.</p>`}
           </section>
         </div>`;
     } else {
@@ -319,7 +319,7 @@
           if (nombre.length < 3) { LO.toast("Escribe el nombre completo", "error"); return false; }
           const dorsal = m.querySelector("[name=dorsal]").value.trim();
           const otro = dorsal && Store.data.asociados.find(x => x.dorsal === dorsal && x.id !== a.id && x.activo);
-          if (otro) { LO.toast(`El dorsal ${dorsal} ya es de ${U.nombreCorto(otro.nombre)} (regla 12: se respeta el dorsal asignado)`, "error"); return false; }
+          if (otro) { LO.toast(`El dorsal ${dorsal} ya es de ${U.nombreDe(otro.nombre)} (regla 12: se respeta el dorsal asignado)`, "error"); return false; }
           const cd = m.querySelector("[name=cdia]").value, cm = m.querySelector("[name=cmes]").value;
           if (!!cd !== !!cm) { LO.toast("Para el cumpleaños elige el día y el mes", "error"); return false; }
           if (cd && +cd > new Date(2024, +cm, 0).getDate()) { LO.toast("Ese día no existe en ese mes", "error"); return false; }

@@ -274,7 +274,7 @@ body.modo-app { background: #0a0a0c; }
 .kpi b { font-family: var(--display); font-weight: 800; font-size: clamp(1.7rem, 2.8vw, 2.3rem); line-height: 1.05; font-variant-numeric: tabular-nums; margin-top: 4px; }
 .kpi b small { font-size: .55em; color: var(--gris); }
 .kpi > small { color: var(--gris); font-size: .8rem; }
-.kpi-nombre { font-size: clamp(1.3rem, 2vw, 1.6rem) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kpi-nombre { font-size: clamp(1.15rem, 1.7vw, 1.4rem) !important; line-height: 1.12 !important; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .kpi-ok { --k: var(--ok); } .kpi-warn { --k: var(--warn); } .kpi-info { --k: var(--info); } .kpi-alerta { --k: var(--bad); background: linear-gradient(160deg, rgba(240, 73, 73, .12), var(--carta) 60%); }
 
 .avatar { display: inline-grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; background: linear-gradient(150deg, #3a1013, #1f0a0c); border: 1px solid rgba(224, 22, 31, .35); font-family: var(--display); font-weight: 800; font-size: 1rem; letter-spacing: .02em; color: #ffd9db; }
@@ -696,7 +696,7 @@ mark { background: rgba(233, 185, 73, .35); color: #fff; border-radius: 3px; pad
 .ranking li.yo { background: var(--rojo-suave); }
 .ranking .pos { width: 22px; font-family: var(--display); font-weight: 900; font-size: 1.1rem; color: var(--gris); text-align: center; }
 .ranking li:nth-child(1) .pos { color: var(--oro); }
-.ranking .nom { width: 170px; font-weight: 700; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranking .nom { width: 200px; font-weight: 700; font-size: .9rem; line-height: 1.2; overflow-wrap: anywhere; }
 .ranking b { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
 .jornada-card { display: flex; align-items: center; gap: 18px; }
 .jornada-card.hoy { border-color: rgba(224, 22, 31, .5); background: linear-gradient(140deg, rgba(224, 22, 31, .16), var(--carta) 60%); }
