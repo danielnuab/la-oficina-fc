@@ -94,6 +94,13 @@
     });
   };
   R.firmante = cargo => Store.data.demo ? null : R.junta().find(m => m.cargo === cargo) || null;
+  // características de un premio (p.ficha): estados sugeridos y la línea corta que las resume
+  R.ESTADOS_BIEN = ["Nuevo, en caja sellada", "Nuevo, caja abierta para revisarlo", "Usado, en buen estado"];
+  R.resumenFicha = f => {
+    if (!f) return "";
+    if (f.efectivo) return "Dinero en efectivo";
+    return [f.marca, f.modelo, f.serie ? `serie ${f.serie}` : ""].filter(Boolean).join(" · ");
+  };
   // los tres que firman las actas por el club. Se guardan con el acta al hacerse: un acta ya firmada
   // no cambia de nombres cuando cambia la Junta
   R.firmasActa = () => ["Presidente", "Tesorero", "Director jurídico"].map(c => {
@@ -154,7 +161,33 @@
     const [y, m] = ym.split("-").map(Number);
     const base = r || { titulo: `Rifa de ${U.mesLabel(ym).toLowerCase()}`, mes: ym, precio: c.precioRifa || 5, porAsociado: c.cuotaRifa || 20, fechaSorteo: U.toISO(new Date(y, m, 0)), premios: [{ id: U.uid(), nombre: "", valor: "" }] };
     const an = Object.assign({ activo: false, pagina: false, corto: "", lugar: "Yurimaguas", hora: "", d: "", arte: "" }, base.anuncio || {});
-    const filaPremio = (p, i) => `<div class="premio-fila" data-pid="${p.id}"><span class="lugar">${i + 1}°</span><input class="pr-nom" placeholder="Producto (ej.: canasta, balón, parrillada)" value="${esc(p.nombre)}"><input class="pr-val" type="number" min="0" step="1" placeholder="Valor S/" value="${esc(p.valor)}"><button class="btn-icono" data-quitar aria-label="Quitar premio">${ico("trash")}</button></div>`;
+    // cada premio con sus características (marca, modelo, serie...): se escriben al comprarlo y llegan
+    // llenas a la ventana de entrega y al acta
+    const filaPremio = (p, i) => {
+      const f = p.ficha || {};
+      return `<div class="premio-item" data-pid="${p.id}">
+        <div class="premio-fila"><span class="lugar">${i + 1}°</span><input class="pr-nom" placeholder="Producto (ej.: canasta, balón, parrillada)" value="${esc(p.nombre)}"><input class="pr-val" type="number" min="0" step="1" placeholder="Valor S/" value="${esc(p.valor)}"><button type="button" class="btn-icono" data-quitar aria-label="Quitar premio">${ico("trash")}</button></div>
+        <button type="button" class="pr-ficha-btn" data-ficha aria-expanded="false">${ico("list")}<span>Características del premio</span><small data-ficha-resumen>${esc(R.resumenFicha(f))}</small>${ico("chevD", "pr-chev")}</button>
+        <div class="pr-ficha form-grid" hidden>
+          <label class="check col-2"><input type="checkbox" data-f="efectivo" ${f.efectivo ? "checked" : ""}><span>Es dinero en efectivo (el valor es el monto que se entrega)</span></label>
+          <div class="pr-ficha-bien col-2 form-grid" ${f.efectivo ? "hidden" : ""}>
+            <label class="campo"><span>Marca</span><input data-f="marca" value="${esc(f.marca || "")}"></label>
+            <label class="campo"><span>Modelo</span><input data-f="modelo" value="${esc(f.modelo || "")}"></label>
+            <label class="campo"><span>N.° de serie o IMEI</span><input data-f="serie" value="${esc(f.serie || "")}" autocomplete="off"></label>
+            <label class="campo"><span>Estado</span><input data-f="estado" list="estados-bien" value="${esc(f.estado || "")}" placeholder="${esc(R.ESTADOS_BIEN[0])}"></label>
+            <label class="campo col-2"><span>Accesorios</span><input data-f="accesorios" value="${esc(f.accesorios || "")}" placeholder="Ej.: 1 mando, cable HDMI, cable de poder"></label>
+            <label class="check col-2"><input type="checkbox" data-f="garantia" ${f.garantia ? "checked" : ""}><span>Tiene comprobante de compra o certificado de garantía para entregar al ganador</span></label>
+          </div>
+        </div>
+      </div>`;
+    };
+    const leerFicha = it => {
+      const g = k => it.querySelector(`[data-f="${k}"]`);
+      if (g("efectivo").checked) return { efectivo: true };
+      const f = { marca: g("marca").value.trim(), modelo: g("modelo").value.trim(), serie: g("serie").value.trim(), estado: g("estado").value.trim(), accesorios: g("accesorios").value.trim(), garantia: g("garantia").checked };
+      Object.keys(f).forEach(k => { if (!f[k]) delete f[k]; });
+      return f;
+    };
     const res = await LO.modal({
       titulo: nueva ? "Nueva rifa" : "Editar rifa",
       ancho: "modal-ancho",
@@ -166,6 +199,7 @@
         <label class="campo"><span>Números por asociado <small>(sugerido)</small></span><input type="number" name="cuota" min="1" max="500" step="1" value="${base.porAsociado}"></label>
         <div class="col-2"><p class="etiqueta">Premios <small>(el 1° es el premio mayor y se sortea al final)</small></p>
           <div id="premios">${base.premios.map(filaPremio).join("")}</div>
+          <datalist id="estados-bien">${R.ESTADOS_BIEN.map(s => `<option value="${esc(s)}">`).join("")}</datalist>
           <button type="button" class="btn btn-suave btn-sm" data-agregar>${ico("plus")}<span>Agregar premio</span></button></div>
         <div class="col-2 web-op">
           <label class="interruptor ${an.activo ? "on" : ""}"><input type="checkbox" name="anunciar" ${an.activo ? "checked" : ""}><span>${ico("world")} Anunciar en la página web</span></label>
@@ -187,8 +221,18 @@
         m.addEventListener("click", e => {
           if (e.target.closest("[data-agregar]")) { const cont = m.querySelector("#premios"); cont.insertAdjacentHTML("beforeend", filaPremio({ id: U.uid(), nombre: "", valor: "" }, cont.children.length)); cont.lastElementChild.querySelector("input").focus(); }
           const q = e.target.closest("[data-quitar]");
-          if (q) { q.closest(".premio-fila").remove(); m.querySelectorAll(".premio-fila .lugar").forEach((s, i) => { s.textContent = (i + 1) + "°"; }); }
+          if (q) { q.closest(".premio-item").remove(); m.querySelectorAll(".premio-fila .lugar").forEach((s, i) => { s.textContent = (i + 1) + "°"; }); }
+          const fb = e.target.closest("[data-ficha]");
+          if (fb) { const panel = fb.nextElementSibling, abrir = panel.hidden; panel.hidden = !abrir; fb.setAttribute("aria-expanded", abrir); if (abrir) panel.querySelector("input:not([type=checkbox])").focus(); }
         });
+        // el resumen bajo cada premio se actualiza al escribir; "es dinero" oculta los datos del bien
+        const alCambiarFicha = e => {
+          const it = e.target.closest(".premio-item");
+          if (!it || !e.target.matches("[data-f]")) return;
+          if (e.target.dataset.f === "efectivo") it.querySelector(".pr-ficha-bien").hidden = e.target.checked;
+          it.querySelector("[data-ficha-resumen]").textContent = R.resumenFicha(leerFicha(it));
+        };
+        m.addEventListener("input", alCambiarFicha); m.addEventListener("change", alCambiarFicha);
         const cuota = m.querySelector("[name=cuota]"), rep = m.querySelector("[name=repartir]"), txt = m.querySelector("[data-repartir-txt]");
         const explicar = () => { if (!rep) return; rep.closest(".interruptor").classList.toggle("on", rep.checked); txt.innerHTML = rep.checked ? `Cada uno de los <b>${Store.activos().length}</b> asociados activos recibe <b>${esc(cuota.value)}</b> números, en orden alfabético. Después puedes cambiar la numeración de cualquiera.` : "La rifa se crea sin talonarios: tú asignas la numeración de cada asociado desde \"Talonarios por asociado\"."; };
         if (rep) { cuota.oninput = rep.onchange = explicar; explicar(); }
@@ -205,7 +249,12 @@
           titulo: m.querySelector("[name=titulo]").value.trim(), mes: m.querySelector("[name=mes]").value || ym,
           fechaSorteo: m.querySelector("[name=fecha]").value || base.fechaSorteo, precio: Math.max(0.5, +m.querySelector("[name=precio]").value || 5),
           porAsociado: Math.max(1, Math.min(500, Math.round(+m.querySelector("[name=cuota]").value || 20))),
-          premios: [...m.querySelectorAll(".premio-fila")].map(f => ({ id: f.dataset.pid, nombre: f.querySelector(".pr-nom").value.trim(), valor: +f.querySelector(".pr-val").value || 0 })).filter(p => p.nombre),
+          premios: [...m.querySelectorAll(".premio-item")].map(it => {
+            const p = { id: it.dataset.pid, nombre: it.querySelector(".pr-nom").value.trim(), valor: +it.querySelector(".pr-val").value || 0 };
+            const f = leerFicha(it);
+            if (Object.keys(f).length) p.ficha = f;
+            return p;
+          }).filter(p => p.nombre),
           repartir: !!(m.querySelector("[name=repartir]") || {}).checked,
           anuncio: { activo: m.querySelector("[name=anunciar]").checked, d: m.querySelector("[name=an_d]").value.trim(), lugar: m.querySelector("[name=an_lugar]").value.trim(),
             hora: m.querySelector("[name=an_hora]").value, corto: m.querySelector("[name=an_corto]").value.trim(), arte: m.querySelector("[name=an_arte]").value,
@@ -784,7 +833,7 @@
         <p>En la ciudad de ${esc(LO.CLUB.ciudad)}, siendo las ${hora} horas del ${f.getDate()} de ${U.MESES[f.getMonth()]} de ${f.getFullYear()}, se realizó el sorteo de la "${esc(r.titulo)}", organizada por ${esc(LO.CLUB.nombre)} como parte de su estrategia de recaudación de fondos para el proyecto "Campus La Oficina".</p>
         <p>Participaron ${r.sorteo.soloCobrados ? "los números cobrados" : "todos los números vendidos"}: ${s.vendidos} de un total de ${s.total} números emitidos, a ${U.soles(r.precio)} cada uno. La selección se hizo con el generador de números aleatorios del panel del club, que asigna a cada número la misma probabilidad. Los premios se sortearon del último al primero, con el siguiente resultado:</p>
         <table class="acta-tabla"><thead><tr><th>Premio</th><th>Producto</th><th>Número</th><th>Ganador</th><th>Vendido por</th></tr></thead>
-          <tbody>${porPremio.map(({ p, i, z }) => `<tr><td>${i + 1}°</td><td>${esc(p.nombre)}</td><td class="mono">${z ? R.fmt(r, z.n) : "—"}</td><td>${z ? esc(z.comprador) : "No sorteado"}</td><td>${z ? esc(R.nombreVendedor(r, z.vendedorId, z.n)) : "—"}</td></tr>`).join("")}</tbody></table>
+          <tbody>${porPremio.map(({ p, i, z }) => `<tr><td>${i + 1}°</td><td>${esc(p.nombre)}${p.ficha && !p.ficha.efectivo && R.resumenFicha(p.ficha) ? `<small class="acta-ficha">${esc(R.resumenFicha(p.ficha))}</small>` : ""}</td><td class="mono">${z ? R.fmt(r, z.n) : "—"}</td><td>${z ? esc(z.comprador) : "No sorteado"}</td><td>${z ? esc(R.nombreVendedor(r, z.vendedorId, z.n)) : "—"}</td></tr>`).join("")}</tbody></table>
         <p>Recaudación a la fecha del acta: ${U.soles(s.recaudado)} cobrados, de los cuales ${U.soles(s.caja)} se encuentran en custodia del tesorero y ${U.soles(s.porRendir)} están pendientes de rendición. Los números vendidos y no cobrados suman ${U.soles(s.porCobrar)}.</p>
         <p>Conforme a la norma deportiva 11, esta gestión queda documentada y transparentada ante los asociados. Firman en señal de conformidad:</p>
         <div class="firmas">${(r.sorteo.firmas || R.firmasActa()).map(f => `<div><span class="linea"></span><b>${esc(f.nombre || "................................")}</b><small>${esc(f.etiqueta || f.cargo)}</small></div>`).join("")}</div>

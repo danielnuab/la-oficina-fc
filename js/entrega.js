@@ -14,7 +14,7 @@
   const LADO = 1400;        // lado mayor de la foto guardada
   const TOPE = 900000;      // un documento de Firestore admite 1 MB
   const cache = new Map();  // id de la foto → { img, tomada } | null
-  const ESTADOS = ["Nuevo, en caja sellada", "Nuevo, caja abierta para revisarlo", "Usado, en buen estado"];
+  const ESTADOS = R.ESTADOS_BIEN;
   const VINCULOS = ["madre", "padre", "tutor", "tutora"];
   const PUNTOS = "..............................";
 
@@ -101,8 +101,11 @@
     if (!z || !p) return LO.toast("Ese premio aún no se sorteó", "error");
     const previo = (r.entregas || {})[pid];
     const num = (r.numeros || {})[z.n] || {};
-    const e = previo || { f: U.hoy(), h: hhmm(new Date()), lugar: LO.CLUB.ciudad, ganador: z.comprador || "", dni: num.dni || "", tipo: "bien", bien: { desc: p.nombre, estado: ESTADOS[0] }, valor: p.valor || "", monto: p.valor || "" };
-    const bien = e.bien || { desc: p.nombre, estado: ESTADOS[0] };
+    // lo que se anotó del premio al crear o editar la rifa (Características del premio) llega ya escrito
+    const fi = p.ficha || {};
+    const bienFicha = { desc: p.nombre, marca: fi.marca || "", modelo: fi.modelo || "", serie: fi.serie || "", estado: fi.estado || ESTADOS[0], accesorios: fi.accesorios || "", garantia: !!fi.garantia };
+    const e = previo || { f: U.hoy(), h: hhmm(new Date()), lugar: LO.CLUB.ciudad, ganador: z.comprador || "", dni: num.dni || "", tipo: fi.efectivo ? "efectivo" : "bien", bien: bienFicha, valor: p.valor || "", monto: p.valor || "" };
+    const bien = e.bien || bienFicha;
     const rep = e.rep || {};
     const quienes = opcionesEntrega(e.entrego);
     const entregoSel = e.entrego ? quienes.findIndex(m => m.cargo === e.entrego.cargo && m.nombre === e.entrego.nombre) : Math.max(0, quienes.findIndex(m => m.cargo === "Presidente"));

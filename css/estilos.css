@@ -453,6 +453,19 @@ body.modo-app { background: #0a0a0c; }
 .opcion input:focus-visible + span { outline: 2px solid var(--rojo); outline-offset: 2px; }
 .premio-fila { display: grid; grid-template-columns: 34px minmax(0, 1fr) 110px 38px; gap: 8px; align-items: center; margin-bottom: 8px; }
 .premio-fila .lugar { font-family: var(--display); font-weight: 900; font-size: 1.3rem; color: var(--rojo); text-align: center; }
+/* características de cada premio (desplegable bajo la fila) */
+.premio-item { margin-bottom: 12px; }
+.premio-item .premio-fila { margin-bottom: 2px; }
+.pr-ficha-btn { display: flex; align-items: center; gap: 8px; width: calc(100% - 42px); margin-left: 42px; padding: 6px 10px; border-radius: 10px; font-size: .82rem; font-weight: 700; color: var(--gris); text-align: left; transition: background .2s, color .2s; }
+.pr-ficha-btn:hover { background: rgba(255, 255, 255, .04); color: #fff; }
+.pr-ficha-btn > .ico { width: 15px; height: 15px; flex-shrink: 0; }
+.pr-ficha-btn > span { flex-shrink: 0; }
+.pr-ficha-btn small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--oro); }
+.pr-ficha-btn .pr-chev { margin-left: auto; transition: transform .2s; }
+.pr-ficha-btn[aria-expanded="true"] .pr-chev { transform: rotate(180deg); }
+.pr-ficha { margin: 6px 0 4px 42px; padding: 14px; border-radius: 14px; border: 1px solid var(--linea); background: rgba(255, 255, 255, .03); gap: 12px; }
+.pr-ficha-bien { gap: 12px; }
+.acta-ficha { display: block; color: #6b655e; font-size: .78rem; }
 .separador { display: flex; align-items: center; gap: 12px; color: var(--gris-2); font-size: .8rem; margin: 18px 0; }
 .separador::before, .separador::after { content: ""; flex: 1; height: 1px; background: var(--linea-2); }
 .filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; }
@@ -846,6 +859,8 @@ mark { background: rgba(233, 185, 73, .35); color: #fff; border-radius: 3px; pad
   .equipos { grid-template-columns: 1fr 1fr; }
   .form-grid { grid-template-columns: 1fr; }
   .premio-fila { grid-template-columns: 28px minmax(0, 1fr) 84px 34px; }
+  .pr-ficha-btn { width: calc(100% - 36px); margin-left: 36px; }
+  .pr-ficha { margin-left: 0; padding: 12px; }
   .podio { min-height: 200px; }
   .enlaces-docs { grid-template-columns: 1fr; }
   .bitacora li { grid-template-columns: 84px 1fr; }
