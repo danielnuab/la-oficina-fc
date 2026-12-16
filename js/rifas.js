@@ -76,6 +76,31 @@
   // lo que está en caja del tesorero por rifas (una rifa cancelada no suma: ese dinero se devuelve)
   R.totalCampus = () => Store.data.rifas.filter(r => !R.cancelada(r)).reduce((s, r) => s + R.resumen(r).caja, 0);
 
+  /* Quién firma las actas por cada cargo: el asociado activo que lo tiene en el panel (Asociados →
+     "Cargo en la Junta"). La Junta se elige cada diciembre: basta con cambiar el cargo ahí y las actas
+     salen con los nuevos nombres. Un asociado puede tener varios ("Coordinador ejecutivo · Capitán") y
+     da igual el género ("Tesorera" vale por "Tesorero"). Solo si nadie tiene cargo en el panel (datos
+     sin cargar) se usa la Junta de contenido.js. Un cargo que nadie tiene queda en blanco para firmar a mano. */
+  const claveCargo = s => U.normal(s).split(/\s+/).map(w => w.replace(/[aeo]$/, "")).join(" ");
+  const cargosDe = a => String(a.cargo || "").split(/\s*[·,;\/]\s*/).map(x => x.trim()).filter(Boolean);
+  R.junta = () => {
+    const activos = (Store.data.asociados || []).filter(a => a.activo !== false && cargosDe(a).length);
+    return LO.JUNTA.miembros.map(m => {
+      if (!activos.length) return { cargo: m.cargo, etiqueta: m.cargo, nombre: m.nombre || "" };
+      const con = activos.map(a => ({ a, c: cargosDe(a).find(c => claveCargo(c) === claveCargo(m.cargo)) })).filter(x => x.c);
+      // dos con el mismo cargo (se puso al nuevo y no se le quitó al anterior): manda el que no es el de 2025-2026
+      const x = con.find(y => U.normal(y.a.nombre) !== U.normal(m.nombre)) || con[0];
+      return { cargo: m.cargo, etiqueta: x ? x.c : m.cargo, nombre: x ? U.nombreDe(x.a.nombre) : "" };
+    });
+  };
+  R.firmante = cargo => Store.data.demo ? null : R.junta().find(m => m.cargo === cargo) || null;
+  // los tres que firman las actas por el club. Se guardan con el acta al hacerse: un acta ya firmada
+  // no cambia de nombres cuando cambia la Junta
+  R.firmasActa = () => ["Presidente", "Tesorero", "Director jurídico"].map(c => {
+    const f = R.firmante(c);
+    return { cargo: c, etiqueta: f && f.nombre ? f.etiqueta : c, nombre: (f && f.nombre) || "" };
+  });
+
   /* Eventos que nacieron en la web antes de existir en el panel (LO.EVENTOS con deRifa): el primer
      administrador que entra los convierte en rifas, una sola vez (club.importados). Así se editan,
      cancelan o eliminan desde Rifas y la web los sigue. */
@@ -608,7 +633,7 @@
 
     const tarjetaGanador = z => {
       const p = r.premios.find(q => q.id === z.premioId);
-      return `<div class="ganador-card"><span class="lugar">${r.premios.indexOf(p) + 1}°</span><div><b>${esc(p ? p.nombre : "Premio")}</b><small>Número <strong>${R.fmt(r, z.n)}</strong> · ${esc(z.comprador)} · vendió ${esc(R.nombreVendedor(r, z.vendedorId, z.n))}</small></div></div>`;
+      return `<div class="ganador-card"><span class="lugar">${r.premios.indexOf(p) + 1}°</span><div><b>${esc(p ? p.nombre : "Premio")}</b><small>Número <strong>${R.fmt(r, z.n)}</strong> · ${esc(z.comprador)} · vendió ${esc(R.nombreVendedor(r, z.vendedorId, z.n))}</small>${LO.Entrega ? LO.Entrega.enTarjeta(r, z) : ""}</div></div>`;
     };
     const pintar = () => {
       const p = siguiente();
@@ -702,8 +727,12 @@
     };
     cont.onclick = async e => {
       if (enCurso) return;
+      const be = e.target.closest("[data-entrega]");
+      if (be) return LO.Entrega && LO.Entrega.registrar(r, be.dataset.entrega);
       if (e.target.closest("[data-anular]")) {
-        if (!(await LO.confirmar("Anular sorteo", "Se borrarán los ganadores y el acta de esta rifa. Úsalo solo si el sorteo debe repetirse con acuerdo de la Junta. Quedará registrado en la bitácora.", "Anular sorteo"))) return;
+        const entregados = r.entregas ? Object.keys(r.entregas).length : 0;
+        if (!(await LO.confirmar("Anular sorteo", `Se borrarán los ganadores y el acta de esta rifa${entregados ? `, y también ${entregados === 1 ? "la entrega registrada" : `las ${entregados} entregas registradas`} con sus actas y fotos` : ""}. Úsalo solo si el sorteo debe repetirse con acuerdo de la Junta. Quedará registrado en la bitácora.`, "Anular sorteo"))) return;
+        if (LO.Entrega) LO.Entrega.borrarTodas(r);
         r.sorteo = null; r.estado = "abierta"; resultados.length = 0;
         Store.registrar(`Anuló el sorteo de la ${r.titulo}`); Store.guardar(true); LO.toast("Sorteo anulado"); return pintar();
       }
@@ -718,7 +747,7 @@
       // se cierra a mitad del giro el resultado ya está en el acta (no se puede volver a sortear recargando)
       const z = { premioId: p.id, n, comprador: r.numeros[n].comprador, vendedorId: R.vendedor(r, n) };
       resultados.push(z);
-      r.sorteo = { fecha: (r.sorteo && r.sorteo.fecha) || new Date().toISOString(), soloCobrados, resultados: resultados.slice() };
+      r.sorteo = { fecha: (r.sorteo && r.sorteo.fecha) || new Date().toISOString(), soloCobrados, resultados: resultados.slice(), firmas: (r.sorteo && r.sorteo.firmas) || R.firmasActa() };
       if (!siguiente()) r.estado = "cerrada";
       Store.registrar(`Sorteo ${r.titulo}: ${p.nombre} → número ${R.fmt(r, n)}`);
       Store.guardar(true);
@@ -742,7 +771,6 @@
     if (!r || !r.sorteo) { cont.innerHTML = `<div class="vacio">${ico("printer")}<p>Esta rifa aún no tiene sorteo.</p><a class="btn btn-suave" href="#/panel/rifas">Volver</a></div>`; return; }
     const s = R.resumen(r);
     const f = new Date(r.sorteo.fecha);
-    const firmante = cargo => Store.data.demo ? "" : (LO.JUNTA.miembros.find(m => m.cargo === cargo) || {}).nombre || "";
     const hora = `${U.pad(f.getHours())}:${U.pad(f.getMinutes())}`;
     const porPremio = r.premios.map((p, i) => ({ p, i, z: r.sorteo.resultados.find(z => z.premioId === p.id) }));
     cont.innerHTML = `
@@ -759,7 +787,7 @@
           <tbody>${porPremio.map(({ p, i, z }) => `<tr><td>${i + 1}°</td><td>${esc(p.nombre)}</td><td class="mono">${z ? R.fmt(r, z.n) : "—"}</td><td>${z ? esc(z.comprador) : "No sorteado"}</td><td>${z ? esc(R.nombreVendedor(r, z.vendedorId, z.n)) : "—"}</td></tr>`).join("")}</tbody></table>
         <p>Recaudación a la fecha del acta: ${U.soles(s.recaudado)} cobrados, de los cuales ${U.soles(s.caja)} se encuentran en custodia del tesorero y ${U.soles(s.porRendir)} están pendientes de rendición. Los números vendidos y no cobrados suman ${U.soles(s.porCobrar)}.</p>
         <p>Conforme a la norma deportiva 11, esta gestión queda documentada y transparentada ante los asociados. Firman en señal de conformidad:</p>
-        <div class="firmas">${[["Presidente", firmante("Presidente")], ["Tesorero", firmante("Tesorero")], ["Director jurídico", firmante("Director jurídico")]].map(([c, n]) => `<div><span class="linea"></span><b>${esc(n || "................................")}</b><small>${c}</small></div>`).join("")}</div>
+        <div class="firmas">${(r.sorteo.firmas || R.firmasActa()).map(f => `<div><span class="linea"></span><b>${esc(f.nombre || "................................")}</b><small>${esc(f.etiqueta || f.cargo)}</small></div>`).join("")}</div>
         <footer class="acta-pie">Generado por el panel de La Oficina FC · ${U.fechaNum(U.hoy())}</footer>
       </article>`;
   };

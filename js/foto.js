@@ -225,6 +225,8 @@
       }
       if (n) Store.guardar(true);
     },
-    estampar
+    estampar,
+    // también los usa el acta de entrega de premios (entrega.js)
+    abrirImagen, horaExif
   };
 })();

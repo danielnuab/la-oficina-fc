@@ -614,6 +614,38 @@ body.modo-app { background: #0a0a0c; }
 .firmas small { color: #6b655e; font-size: .78rem; }
 .acta-pie { margin-top: 40px; text-align: center; color: #9a948c; font: 600 .74rem var(--texto); }
 
+/* acta de entrega del premio (entrega.js) */
+.ent-premio { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, .04); border: 1px solid var(--linea); }
+.ent-premio .lugar { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: 10px; background: var(--rojo); font-family: var(--display); font-weight: 900; font-size: 1.2rem; }
+.ent-premio b { display: block; }
+.ent-premio small { color: var(--gris); }
+.etiqueta.ent-tit { display: flex; align-items: center; gap: 8px; margin: 22px 0 10px; color: #fff; }
+.ent-tit .ico { width: 16px; height: 16px; color: var(--rojo); }
+.ent-menor, .ent-rep, .ent-mt { margin-top: 12px; }
+.ent-tipo { margin: 0 0 12px; }
+.ent-foto .foto-subir { width: 100%; padding: 22px; }
+.ent-foto .foto-previa { max-height: 260px; object-fit: contain; background: #0e0e12; }
+.ent-foto-acc { display: flex; gap: 8px; flex-wrap: wrap; }
+.ent-estado { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .82rem; font-weight: 700; color: #8ee4b3; }
+.ent-estado .ico { width: 15px; height: 15px; }
+.ent-estado.pend { color: var(--oro); }
+.ent-acc { display: block; margin-top: 8px; }
+.acta .acta-sub { text-align: center; margin: -12px 0 22px; font: 700 .8rem var(--texto); color: #6b655e; text-transform: uppercase; letter-spacing: .08em; }
+.acta-tabla.acta-bien { margin: 12px 0 4px; }
+.acta-tabla.acta-bien th { width: 34%; text-transform: none; letter-spacing: 0; font-size: .84rem; }
+.acta-foto { margin: 22px auto; text-align: center; break-inside: avoid; }
+.acta-foto img { max-width: 100%; max-height: 240px; border-radius: 4px; border: 1px solid #cfc9c0; }
+.acta-foto figcaption { margin-top: 6px; font: 600 .78rem var(--texto); color: #6b655e; }
+.acta .mini { color: #6b655e; }
+.acta-cierre { break-inside: avoid; }
+/* cada firma lleva arriba su propio espacio para firmar: así no lo pierde si cae al inicio de una hoja */
+.firmas.firmas-entrega { grid-template-columns: repeat(2, 1fr); gap: 14px 40px; margin-top: 8px; }
+.firmas-entrega > div { padding-top: 64px; }
+.firma-recibe { display: flex; align-items: flex-end; gap: 14px; }
+.firma-recibe > div:first-child { flex: 1; }
+.huella { width: 72px; height: 90px; flex-shrink: 0; border: 1px solid #1c1a17; border-radius: 6px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; }
+.huella span { font-size: .58rem; color: #6b655e; text-transform: uppercase; letter-spacing: .05em; }
+
 /* ingreso */
 .ingreso { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); min-height: 100vh; }
 .ingreso.solo { grid-template-columns: 1fr; }
@@ -818,7 +850,7 @@ mark { background: rgba(233, 185, 73, .35); color: #fff; border-radius: 3px; pad
   .enlaces-docs { grid-template-columns: 1fr; }
   .bitacora li { grid-template-columns: 84px 1fr; }
   .bitacora li span { grid-column: 1 / -1; }
-  .firmas { grid-template-columns: 1fr; gap: 40px; }
+  .firmas, .firmas.firmas-entrega { grid-template-columns: 1fr; gap: 40px; }
   .jornada-card { flex-wrap: wrap; }
   .jornada-card .btn { width: 100%; }
   .ranking .nom { width: auto; flex: 1; }
@@ -852,7 +884,13 @@ body.modo-app { overflow-x: clip; }
   .lateral, .barra-sup, .tabbar, .banda-demo, .no-imprimir, #toasts, #sitio { display: none !important; }
   .panel { display: block; }
   .vista { padding: 0; max-width: none; }
-  .acta { box-shadow: none; padding: 0; max-width: none; }
+  .acta { box-shadow: none; padding: 0; max-width: none; background: #fff; }
+  .saltar { display: none !important; }
+  .acta-entrega { font-size: 14px; line-height: 1.6; }
+  .acta-entrega .acta-cab { padding-bottom: 12px; margin-bottom: 18px; }
+  .acta-entrega h2 { margin-bottom: 16px; }
+  .acta-entrega .acta-pie { margin-top: 14px; }
+  .acta-entrega .firmas-entrega > div { padding-top: 56px; }
 }
 
 /* =========================================================

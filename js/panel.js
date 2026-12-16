@@ -148,7 +148,7 @@
     { id: "asociados", t: "Asociados", corto: "Socios", ico: "users", admin: true },
     { id: "ajustes", t: "Ajustes", ico: "sliders", admin: true }
   ];
-  const SECCION_NAV = { lista: "asistencia", talonario: "rifas", sorteo: "rifas", acta: "rifas" };
+  const SECCION_NAV = { lista: "asistencia", talonario: "rifas", sorteo: "rifas", acta: "rifas", entrega: "rifas" };
 
   function pintarShell(u) {
     const admin = u.rol === "admin";
