@@ -51,7 +51,8 @@
       U.$$("#noticias-cont .rv").forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight) el.classList.add("in"); else LO.Agenda.observar && LO.Agenda.observar(el); });
     };
     refrescarNoticias();
-    LO.Noti.cargar().then(ok => { if (ok) refrescarNoticias(); });
+    // con lo publicado ya a mano, un enlace directo a un álbum (#album/{id}) abre su galería
+    LO.Noti.cargar().then(ok => { if (ok) refrescarNoticias(); }).finally(() => LO.Noti.desdeEnlace());
     LO.Agenda.pintarCumples(U.$("#cumples-cont"));
     LO.Agenda.cargarPublicos().then(ok => { if (ok) LO.Agenda.pintarCumples(U.$("#cumples-cont")); });
 

@@ -12,7 +12,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
-  doc, getDoc, onSnapshot, collection, query, orderBy, limit, writeBatch, updateDoc, setDoc, deleteDoc, deleteField, FieldPath, runTransaction, getDocFromServer, arrayUnion, arrayRemove
+  doc, getDoc, onSnapshot, collection, query, orderBy, limit, writeBatch, updateDoc, setDoc, deleteDoc, deleteField, FieldPath, runTransaction, getDocFromServer, arrayUnion, arrayRemove, Bytes
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 // Configuración PÚBLICA de la app web (no es secreta: la seguridad la dan las reglas de Firestore)
@@ -90,7 +90,9 @@ function construirDocs(d) {
   // solo administradores: celulares y la tesorería del club
   if (privadoServidor) docs.set("club/privado", limpio({ celulares, tesoreria: d.tesoreria || { movs: [] } }));
   // noticias del club (homenajes, comunicados): la ficha es publica, cada imagen va en su documento
-  docs.set("publico/noticias", limpio({ lista: (d.noticias || []).map(n => ({ id: n.id, t: n.t, d: n.d || "", tipo: n.tipo || "comunicado", fecha: n.fecha, creado: n.creado || "" })) }));
+  // g = fotos del álbum [{i, r (ancho/alto), t (hora)}] y gp = la foto que se usó de portada
+  docs.set("publico/noticias", limpio({ lista: (d.noticias || []).map(n => ({ id: n.id, t: n.t, d: n.d || "", tipo: n.tipo || "comunicado", fecha: n.fecha, creado: n.creado || "",
+    g: Array.isArray(n.g) && n.g.length ? n.g : undefined, gp: n.gp || undefined })) }));
   docs.set("publico/web", limpio({ cumples: (d.asociados || []).filter(a => a.activo && a.cumple).map(a => ({ id: a.id, nombre: a.nombre, apodo: a.apodo || "", cumple: a.cumple, dorsal: a.dorsal || "", cargo: a.cargo || "" })) }));
   // lista de convocados de las últimas jornadas cerradas, para la web pública (solo nombre y dorsal)
   const cerradas = (d.jornadas || []).filter(j => j.cerrada).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6);
@@ -555,6 +557,12 @@ N.fotoDespublicar = jid => deleteDoc(doc(db, "publico", "foto-" + jid));
 /* ---------- noticias del club: una imagen por documento, de lectura libre ---------- */
 N.noticiaPublicar = (id, datos) => setDoc(doc(db, "publico", "noticia-" + id), datos);
 N.noticiaBorrar = id => deleteDoc(doc(db, "publico", "noticia-" + id));
+/* álbum de la noticia: cada foto en su documento publico/album-{noticia}-{foto}, en binario (Bytes ocupa
+   un 25 % menos que el texto base64): img = la foto (lado mayor 1600 px) y th = la miniatura. La web lee
+   por REST solo el campo que necesita (mask.fieldPaths), así la cuadrícula no baja las fotos grandes. */
+N.albumSubir = (nid, fid, f) => setDoc(doc(db, "publico", `album-${nid}-${fid}`),
+  { img: Bytes.fromUint8Array(f.img), th: Bytes.fromUint8Array(f.th), w: f.w, h: f.h, n: nid });
+N.albumBorrar = (nid, fid) => deleteDoc(doc(db, "publico", `album-${nid}-${fid}`));
 
 /* ---------- venta por la página del sorteo ---------- */
 N.comprobante = async id => { const s = await getDoc(doc(db, "comprobantes", id)); return s.exists() ? s.data().img : null; };

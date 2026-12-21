@@ -167,7 +167,10 @@
     ban: '<circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/>',
     subir: '<path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
     bajar: '<path d="m3 7 6 6 4-4 8 8"/><path d="M21 10v7h-7"/>',
-    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>'
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+    fotos: '<rect x="7" y="3" width="14" height="14" rx="2"/><path d="M17 21H5a2 2 0 0 1-2-2V7"/><circle cx="12" cy="8" r="1.4"/><path d="m21 13.5-3.5-3.5L11 16.5"/>',
+    izq: '<path d="m15 18-6-6 6-6"/>',
+    der: '<path d="m9 18 6-6-6-6"/>'
   };
   LO.ico = (n, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ""}</svg>`;
 
@@ -274,7 +277,7 @@
 
   /* ---------------- sesión (Firebase Authentication, en js/nube.js) ---------------- */
   // el módulo de la nube (y el SDK de Firebase) se descarga solo al entrar al panel
-  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=20", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
+  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=21", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
   const Auth = LO.Auth = {
     usuario() { return (LO.Nube && LO.Nube.perfil) || null; },
     esAdmin() { const u = this.usuario(); return !!u && u.rol === "admin"; },
@@ -324,9 +327,11 @@
       prev && prev.focus && prev.focus();
       res(v);
     };
-    const tecla = e => { if (e.key === "Escape") cerrar(null); };
+    // m.bloqueado = true mientras la ventana trabaja (p. ej. subiendo fotos): no se cierra ni acepta otro botón
+    const tecla = e => { if (e.key === "Escape" && !m.bloqueado) cerrar(null); };
     document.addEventListener("keydown", tecla);
     m.addEventListener("click", async e => {
+      if (m.bloqueado) return;
       if (e.target === m || e.target.closest("[data-cerrar]")) return cerrar(null);
       const b = e.target.closest("[data-acc]");
       if (!b) return;
