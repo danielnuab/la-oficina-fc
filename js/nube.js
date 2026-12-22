@@ -73,6 +73,30 @@ let escuchas = [], pendientesBitacora = [], avisar = null;
 // SERVIDOR: la copia en caché del dispositivo puede ser anterior a que existiera la tesorería,
 // y republicarla la borra. Para mostrarla en pantalla la caché sí sirve.
 let privadoServidor = false;
+/* Lo que ve la web (publico/*) se arma con los datos de este equipo. Si este equipo todavía no habló
+   con el servidor (sin señal, o la primera lectura salió de la copia guardada en el celular), esos
+   datos pueden ser de hace días: el 21/12 un equipo con una copia del 12-14/12 republicó la web al
+   entrar al panel y la dejó congelada en el 11/12 (sin las noticias nuevas ni la jornada del 18/12,
+   con cumpleañeros viejos). Por eso publico/* se escribe SOLO cuando club/datos, jornadas, rifas y
+   ventas ya llegaron del SERVIDOR en esta sesión; si se pierde la señal se deja de publicar, y al
+   volver se republica con lo que hay en la nube. */
+const FUENTES = ["club/datos", "jornadas", "rifas", "ventas"];
+const delServidor = new Set();
+let webAlDia = false, esperanAlDia = [];
+function fuente(nombre, desdeCache) {
+  if (desdeCache) { delServidor.delete(nombre); webAlDia = false; return; }
+  delServidor.add(nombre);
+  if (webAlDia || !FUENTES.every(f => delServidor.has(f))) return;
+  if (subiendo) subir(); // primero lo pendiente de este equipo (sin tocar la web)
+  ensamblar();           // Store.data con lo que llegó del servidor
+  webAlDia = true;
+  esperanAlDia.splice(0).forEach(f => { try { f(); } catch (e) { console.warn(e); } });
+  if (N.listo && esAdmin()) N.guardar(); // republica la web con lo que hay en la nube
+}
+N.alDia = () => webAlDia;
+N.cuandoAlDia = f => { if (webAlDia) f(); else esperanAlDia.push(f); };
+// nada se sube mientras no se sepa qué hay en club/datos (salvo al arrancar una nube vacía)
+let nubeNueva = false;
 
 const esAdmin = () => !!N.perfil && N.perfil.rol === "admin";
 const mapearPerfil = (uid, d) => ({ id: uid, usuario: d.usuario, rol: d.rol, asociadoId: d.asociadoId || null, debeCambiar: !!d.debeCambiar, creado: d.creado || "" });
@@ -261,12 +285,14 @@ function aplicarParte(ruta, data) {
 }
 async function subir() {
   clearTimeout(subiendo); subiendo = null;
+  if (!partes.datos && !nubeNueva) return; // aún no se sabe qué hay en la nube: no se pisa nada
   const docs = construirDocs(Store.data);
   const ops = [];
   const consultasAntes = indiceConsultas();
   docs.forEach((data, ruta) => {
     const c = canon(data);
     if (espejo.get(ruta) === c || !puedeEscribir(ruta)) return;
+    if (ruta.startsWith("publico/") && !webAlDia) return; // la web, solo con datos del servidor
     ops.push(...opEscritura(ruta, data));
     espejo.set(ruta, c); aplicarParte(ruta, data);
   });
@@ -345,9 +371,10 @@ function escuchar() {
       s => { if (recibir(ruta, s.exists() ? s.data() : null)) programarAviso(); if (alLlegar) alLlegar(s); lista(); },
       err => { console.warn(ruta, err.code); lista(); }));
   };
-  const alColeccion = (nombre, q) => {
+  // las FUENTES de la web avisan además si lo que llegó es del servidor o de la copia del equipo
+  const alColeccion = (nombre, q, conMeta) => {
     const lista = primera();
-    escuchas.push(onSnapshot(q || collection(db, nombre), s => {
+    escuchas.push(onSnapshot(q || collection(db, nombre), conMeta ? { includeMetadataChanges: true } : {}, s => {
       let cambio = false;
       s.docChanges().forEach(ch => {
         const ruta = nombre + "/" + ch.doc.id;
@@ -355,13 +382,14 @@ function escuchar() {
         if (recibir(ruta, data)) cambio = true;
       });
       if (cambio) programarAviso();
+      if (conMeta) fuente(nombre, s.metadata.fromCache);
       lista();
     }, err => { console.warn(nombre, err.code); lista(); }));
   };
-  alDoc("club/datos");
-  alColeccion("jornadas");
-  alColeccion("rifas");
-  alColeccion("ventas");
+  alDoc("club/datos", s => fuente("club/datos", s.metadata.fromCache), true);
+  alColeccion("jornadas", null, true);
+  alColeccion("rifas", null, true);
+  alColeccion("ventas", null, true);
   if (esAdmin()) {
     // el primer aviso casi siempre sale de la caché local; recién el del servidor habilita publicar
     alDoc("club/privado", s => {
@@ -388,6 +416,7 @@ function dejarDeEscuchar() { escuchas.forEach(f => f()); escuchas = []; }
 function reiniciarEstado() {
   dejarDeEscuchar(); espejo.clear(); pendientesBitacora = [];
   privadoServidor = false;
+  delServidor.clear(); webAlDia = false; esperanAlDia = []; nubeNueva = false;
   partes.datos = partes.privado = null; ["jornadas", "rifas", "ventas", "perfiles", "solicitudes"].forEach(k => partes[k].clear()); partes.bitacora = [];
   Store.data = LO.vacio();
 }
@@ -395,7 +424,15 @@ function reiniciarEstado() {
 /* ---------- primera carga de un administrador ---------- */
 async function prepararDatosAdmin() {
   if (!partes.datos) {
+    // no llegó club/datos (ni de la caché): antes de tratar la nube como vacía se le pregunta al
+    // servidor. Sin señal no se arranca nada (arrancar "vacío" pisaría los datos reales del club).
+    let s = null;
+    try { s = await getDocFromServer(doc(db, "club/datos")); } catch (e) { console.warn("club/datos", e.code || e.message); return; }
+    if (s.exists()) { if (recibir("club/datos", s.data())) programarAviso(); }
+  }
+  if (!partes.datos) {
     // la nube está vacía: se arranca con la lista oficial o con los datos del modo local de este equipo
+    nubeNueva = true;
     const local = LO.datosLocales();
     let base = LO.vacio();
     if (local && await LO.confirmar("Subir los datos de este equipo", `Este dispositivo tiene datos del modo local (${local.resumen}). ¿Quieres que sean el punto de partida en la nube?`, "Sí, subirlos", "btn-rojo")) { base = local.datos; localStorage.setItem("lofc-importado", "1"); }
@@ -435,9 +472,10 @@ async function entrar(user) {
   if (esAdmin()) N.guardar();
   if (esAdmin()) setTimeout(ofrecerImportacion, 1200);
   // fotos post partido ya subidas que aún no se ven en la web
-  if (esAdmin()) setTimeout(() => LO.Foto && LO.Foto.publicarPendientes && LO.Foto.publicarPendientes().catch(e => console.warn(e)), 2500);
+  // (las dos, recién con los datos del servidor: con una copia vieja reimportaban lo ya importado)
+  if (esAdmin()) setTimeout(() => N.cuandoAlDia(() => LO.Foto && LO.Foto.publicarPendientes && LO.Foto.publicarPendientes().catch(e => console.warn(e))), 2500);
   // noticias escritas en el código (contenido.js): pasan al panel la primera vez
-  if (esAdmin()) setTimeout(() => LO.Noti && LO.Noti.importarSemilla && LO.Noti.importarSemilla().catch(e => console.warn(e)), 3500);
+  if (esAdmin()) setTimeout(() => N.cuandoAlDia(() => LO.Noti && LO.Noti.importarSemilla && LO.Noti.importarSemilla().catch(e => console.warn(e))), 3500);
   return perfil;
 }
 
