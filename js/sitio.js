@@ -148,7 +148,11 @@
 
     // la última lista de convocados (la publica el panel al cerrar la lista)
     LO.Convocados.web(U.$("#convocados-web"));
-    LO.alVolverAlSitio = () => Promise.all([LO.Convocados.web(U.$("#convocados-web")).catch(() => {}), refrescarEventos().catch(() => {})]);
+    // al volver del panel en la misma pestaña: convocados, eventos, noticias y cumpleañeros al día
+    // (antes las noticias y los cumpleañeros quedaban como estaban al abrir la página)
+    LO.alVolverAlSitio = () => Promise.all([LO.Convocados.web(U.$("#convocados-web")).catch(() => {}), refrescarEventos().catch(() => {}),
+      LO.Noti.cargar().catch(() => false).then(() => refrescarNoticias()),
+      LO.Agenda.cargarPublicos().then(ok => { if (ok) LO.Agenda.pintarCumples(U.$("#cumples-cont")); }).catch(() => {})]);
 
     // datos del héroe
     const dias = U.diasEntre(LO.CLUB.fundacion, U.hoy());
