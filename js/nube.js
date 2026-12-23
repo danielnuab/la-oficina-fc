@@ -117,7 +117,10 @@ function construirDocs(d) {
   // g = fotos del álbum [{i, r (ancho/alto), t (hora)}] y gp = la foto que se usó de portada
   docs.set("publico/noticias", limpio({ lista: (d.noticias || []).map(n => ({ id: n.id, t: n.t, d: n.d || "", tipo: n.tipo || "comunicado", fecha: n.fecha, creado: n.creado || "",
     g: Array.isArray(n.g) && n.g.length ? n.g : undefined, gp: n.gp || undefined })) }));
-  docs.set("publico/web", limpio({ cumples: (d.asociados || []).filter(a => a.activo && a.cumple).map(a => ({ id: a.id, nombre: a.nombre, apodo: a.apodo || "", cumple: a.cumple, dorsal: a.dorsal || "", cargo: a.cargo || "" })) }));
+  // cumples: activos con cumpleaños (sección Cumpleaños); plantel: TODOS los activos (sección Asociados activos),
+  // solo nombre, apodo, dorsal y cargo: nunca celular, correo ni fecha
+  docs.set("publico/web", limpio({ cumples: (d.asociados || []).filter(a => a.activo && a.cumple).map(a => ({ id: a.id, nombre: a.nombre, apodo: a.apodo || "", cumple: a.cumple, dorsal: a.dorsal || "", cargo: a.cargo || "" })),
+    plantel: (d.asociados || []).filter(a => a.activo).map(a => ({ id: a.id, nombre: a.nombre, apodo: a.apodo || "", dorsal: a.dorsal || "", cargo: a.cargo || "" })) }));
   // lista de convocados de las últimas jornadas cerradas, para la web pública (solo nombre y dorsal)
   const cerradas = (d.jornadas || []).filter(j => j.cerrada).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6);
   docs.set("publico/convocados", limpio({ jornadas: cerradas.map(j => ({ id: j.id, fecha: j.fecha, tipo: j.tipo, foto: !!j.fotoPub,

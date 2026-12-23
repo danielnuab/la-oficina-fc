@@ -1058,9 +1058,9 @@ body.modo-app { overflow-x: clip; }
   .pin span { display: none; }
 }
 
-/* menú de 10 enlaces: en pantallas medianas pasa al botón de menú */
+/* menú de 11 enlaces (desde "Asociados", 22/12): bajo 1560 px pasa al botón de menú */
 .menu a { white-space: nowrap; }
-@media (max-width: 1470px) {
+@media (max-width: 1560px) {
   .menu { position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; padding: 10px 16px 18px; border-radius: 0; background: rgba(11, 11, 13, .97); border: 0; border-bottom: 1px solid var(--linea); display: none; }
   .menu.abierto { display: flex; }
   .menu a { padding: 14px; font-size: 1.05rem; }
@@ -1925,3 +1925,48 @@ body.sin-senal .chip-sin-senal { display: inline-flex; align-items: center; gap:
 /* con ocho pestañas, la barra del celular se aprieta un poco */
 .tabbar-apretada a { padding: 6px 1px; gap: 2px; font-size: .58rem; }
 .tabbar-apretada a .ico { width: 20px; height: 20px; }
+
+/* ---------- ASOCIADOS ACTIVOS: cromos (después de la Junta) ----------
+   Los datos los publica el panel en publico/web.plantel; dorado = integrante de la Junta. */
+.plantel { --oro-u: #e2b53c; --oro-claro: #f6dc8a; --oro-osc: #a97c1c; background: radial-gradient(90% 55% at 100% 0%, rgba(224, 22, 31, .09), transparent 60%), var(--negro); border-bottom: 1px solid var(--linea); overflow: hidden; }
+.plantel-cab { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 18px 40px; margin-bottom: clamp(30px, 4.5vw, 52px); }
+.plantel-cab .titulo { margin-bottom: .6rem; }
+.plantel-cab .bajada { margin: 0; }
+.plantel-cab .bajada b { color: var(--blanco); }
+.plantel-sync { display: inline-flex; align-items: center; gap: 10px; margin: 0; padding: .55rem .95rem; border-radius: 999px; background: rgba(47, 191, 113, .08); border: 1px solid rgba(47, 191, 113, .28); color: #9fe3bd; font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.plantel-sync i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: pl-latido 2.2s infinite; }
+@keyframes pl-latido { 0% { box-shadow: 0 0 0 0 rgba(47, 191, 113, .6); } 70%, 100% { box-shadow: 0 0 0 9px rgba(47, 191, 113, 0); } }
+.cromos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 18px; perspective: 1200px; }
+.cromo-celda { min-width: 0; }
+.cromo { --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 50%; position: relative; display: flex; aspect-ratio: 3 / 4; border-radius: 18px; padding: 1px; background: linear-gradient(160deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, .04) 40%, rgba(224, 22, 31, .5)); transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .5s var(--curva), box-shadow .4s; box-shadow: 0 20px 40px -24px rgba(0, 0, 0, .9); }
+.cromo:hover { transition: transform .08s linear, box-shadow .4s; box-shadow: 0 30px 50px -20px rgba(0, 0, 0, .95), 0 0 0 1px rgba(224, 22, 31, .3); }
+.cromo.es-junta { background: linear-gradient(150deg, var(--oro-claro), var(--oro-osc) 30%, #f3d27a 55%, #8d6514 80%, var(--oro-claro)); }
+.cr-in { position: relative; flex: 1; min-width: 0; border-radius: 17px; overflow: hidden; background: radial-gradient(130% 90% at 100% 0%, #2a0b0e 0%, #141417 55%, #0f0f12 100%); display: flex; flex-direction: column; justify-content: flex-end; padding: 52px 16px 16px; }
+.cromo.es-junta .cr-in { background: radial-gradient(130% 90% at 100% 0%, #2b2110 0%, #141417 55%, #0f0f12 100%); }
+.cr-num { position: absolute; right: 10px; top: 2px; font: 900 6.4rem/1 var(--display); font-variant-numeric: tabular-nums; color: transparent; -webkit-text-stroke: 1.5px rgba(244, 241, 236, .22); letter-spacing: -.02em; }
+.cromo.es-junta .cr-num { -webkit-text-stroke-color: rgba(226, 181, 60, .55); }
+.cr-esc { position: absolute; left: 14px; top: 14px; width: 30px; opacity: .9; }
+.cr-sinnum { position: absolute; right: 16px; top: 18px; width: 64px; opacity: .09; }
+.cr-mono { position: relative; flex-shrink: 0; margin: auto; align-self: center; width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; font: 900 1.9rem/1 var(--display); letter-spacing: .02em; background: radial-gradient(circle at 35% 30%, #2a2a31, #121215); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .14), 0 10px 24px rgba(0, 0, 0, .6); }
+.cromo.es-junta .cr-mono { color: var(--oro-u); box-shadow: inset 0 0 0 1.5px rgba(226, 181, 60, .6), 0 10px 24px rgba(0, 0, 0, .6); }
+.cr-pila { position: relative; margin-top: 12px; font-size: .78rem; font-weight: 600; color: #cfc9c2; line-height: 1.2; }
+.cr-ape { position: relative; font: 900 1.38rem/.98 var(--display); text-transform: uppercase; letter-spacing: .01em; margin-top: 2px; overflow-wrap: anywhere; }
+.cr-cg { position: relative; margin-top: 10px; display: flex; flex-wrap: wrap; gap: 5px; }
+.cr-cg span { font-size: .56rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; padding: .32rem .55rem; border-radius: 6px; background: linear-gradient(180deg, var(--oro-claro), var(--oro-u)); color: #1a1206; }
+.cr-cg .soc { background: rgba(255, 255, 255, .07); color: var(--gris); border: 1px solid var(--linea-2); }
+.cr-brillo { position: absolute; inset: 0; border-radius: 17px; pointer-events: none; background: radial-gradient(240px circle at var(--mx) var(--my), rgba(255, 255, 255, .13), transparent 60%); opacity: 0; transition: opacity .3s; mix-blend-mode: screen; }
+.cromo:hover .cr-brillo { opacity: 1; }
+.cr-franja { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--rojo); }
+.cromo.es-junta .cr-franja { background: linear-gradient(90deg, var(--oro-osc), var(--oro-claro), var(--oro-osc)); }
+@media (max-width: 640px) {
+  .cromos { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .cr-num { font-size: 5rem; }
+  .cr-mono { width: 60px; height: 60px; font-size: 1.55rem; }
+  .cr-ape { font-size: 1.12rem; }
+  .cr-in { padding: 48px 12px 12px; }
+  .plantel-sync { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cromo { transition: none; }
+  .plantel-sync i { animation: none; }
+}

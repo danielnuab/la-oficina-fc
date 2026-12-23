@@ -181,7 +181,7 @@
   /* ---------------- cumpleañeros del mes ---------------- */
   // La lista pública (activos, sin celulares) la publica el panel en la nube (publico/web);
   // se lee sin iniciar sesión con la API REST de Firestore. Si no responde, se usa la del código.
-  G.publicos = null;
+  G.publicos = null; G.plantel = null;
   const valor = v => v == null ? null : "stringValue" in v ? v.stringValue : "integerValue" in v ? +v.integerValue : "doubleValue" in v ? v.doubleValue
     : "booleanValue" in v ? v.booleanValue : "mapValue" in v ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, valor(x)]))
     : "arrayValue" in v ? (v.arrayValue.values || []).map(valor) : null;
@@ -204,6 +204,8 @@
       const lista = doc.cumples;
       if (!Array.isArray(lista)) return false;
       G.publicos = lista.map(x => ({ ...x, activo: true }));
+      // todos los activos (con o sin cumpleaños) para la sección "Asociados activos"
+      G.plantel = Array.isArray(doc.plantel) ? doc.plantel : null;
       return true;
     } catch { return false; }
   };

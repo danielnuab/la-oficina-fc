@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilos.css?v=29">
+  <link rel="stylesheet" href="css/estilos.css?v=30">
   <link rel="preload" as="image" href="assets/escudo-claro.png">
   <script>/* el telón de ingreso solo en la web pública (no al abrir directo el panel) y si se permiten animaciones */
     if (!/^#\/|^#album\//.test(location.hash) && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("js", "telon-activo");</script>
@@ -75,6 +75,7 @@
         <a href="#campus">Campus 3D</a>
         <a href="#ruta">Hoja de ruta</a>
         <a href="#junta">Junta</a>
+        <a href="#asociados">Asociados</a>
         <a href="#normas">Normas</a>
         <a href="#patrocinadores">Patrocinadores</a>
       </nav>
@@ -246,6 +247,21 @@
       </div>
     </section>
 
+    <!-- asociados activos: los publica el panel (publico/web.plantel) -->
+    <section class="seccion plantel" id="asociados">
+      <div class="contenedor">
+        <div class="plantel-cab rv">
+          <div>
+            <p class="ceja">Plantel 2026</p>
+            <h2 class="titulo">Asociados <span class="rojo">activos</span></h2>
+            <p class="bajada">Los <b id="plantel-n">—</b> asociados que hoy visten la camiseta de La Oficina, con su número y su cargo. La lista se actualiza sola desde el panel del club.</p>
+          </div>
+          <p class="plantel-sync" id="plantel-sync" hidden><i aria-hidden="true"></i><span></span></p>
+        </div>
+        <ul class="cromos" id="plantel-grid" aria-label="Asociados activos"></ul>
+      </div>
+    </section>
+
     <section class="seccion" id="normas">
       <div class="contenedor">
         <div class="cab-seccion rv">
@@ -286,7 +302,7 @@
     <footer class="pie">
       <div class="contenedor pie-in">
         <div class="pie-marca"><img src="assets/escudo-completo.png" alt="La Oficina FC"><p>¡Somos la oficina del fútbol!</p><span class="pie-kit"><span data-swoosh></span>Indumentaria oficial</span></div>
-        <div><h4>El club</h4><a href="#historia">Historia</a><a href="#uniforme">Uniforme 2026</a><a href="#noticias">Noticias</a><a href="#cumpleanos">Cumpleaños</a><a href="#ruta">Hoja de ruta</a><a href="#campus">Campus La Oficina</a><a href="#junta">Junta directiva</a><a href="#patrocinadores">Patrocinadores</a></div>
+        <div><h4>El club</h4><a href="#historia">Historia</a><a href="#uniforme">Uniforme 2026</a><a href="#noticias">Noticias</a><a href="#cumpleanos">Cumpleaños</a><a href="#ruta">Hoja de ruta</a><a href="#campus">Campus La Oficina</a><a href="#junta">Junta directiva</a><a href="#asociados">Asociados activos</a><a href="#patrocinadores">Patrocinadores</a></div>
         <div><h4>Documentos</h4><div id="pie-docs"></div></div>
         <div><h4>Jornadas</h4><p>Lunes y viernes · 6 vs 6</p><p>11 vs 11 mensual en el Estadio Municipal "Ricardo Cruzalegui"</p><p>Yurimaguas, Loreto</p></div>
         <div class="pie-contacto" id="pie-contacto"><h4>Contacto</h4></div>
@@ -299,7 +315,7 @@
   <div id="app" hidden></div>
 
   <script src="js/contenido.js?v=19"></script>
-  <script src="js/nucleo.js?v=31"></script>
+  <script src="js/nucleo.js?v=32"></script>
   <script src="js/pdf.js?v=1"></script>
   <script src="js/asistencia.js?v=25"></script>
   <script src="js/convocados.js?v=19"></script>
@@ -309,9 +325,10 @@
   <script src="js/ticket.js?v=19"></script>
   <script src="js/ventaweb.js?v=19"></script>
   <script src="js/tesoreria.js?v=19"></script>
-  <script src="js/agenda.js?v=19"></script>
+  <script src="js/agenda.js?v=20"></script>
+  <script src="js/plantel.js?v=1"></script>
   <script src="js/noticias.js?v=29"></script>
   <script src="js/panel.js?v=27"></script>
-  <script src="js/sitio.js?v=30"></script>
+  <script src="js/sitio.js?v=31"></script>
 </body>
 </html>

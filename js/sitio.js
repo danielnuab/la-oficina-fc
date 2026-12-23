@@ -54,7 +54,8 @@
     // con lo publicado ya a mano, un enlace directo a un álbum (#album/{id}) abre su galería
     LO.Noti.cargar().then(ok => { if (ok) refrescarNoticias(); }).finally(() => LO.Noti.desdeEnlace());
     LO.Agenda.pintarCumples(U.$("#cumples-cont"));
-    LO.Agenda.cargarPublicos().then(ok => { if (ok) LO.Agenda.pintarCumples(U.$("#cumples-cont")); });
+    // asociados activos: se pintan cuando llega lo publicado por el panel (sin red, con la copia del código)
+    LO.Agenda.cargarPublicos().then(ok => { if (ok) LO.Agenda.pintarCumples(U.$("#cumples-cont")); }).catch(() => {}).finally(() => LO.Plantel.pintar());
 
     // junta directiva
     U.$("#junta-periodo").textContent = LO.JUNTA.periodo;
@@ -152,7 +153,7 @@
     // (antes las noticias y los cumpleañeros quedaban como estaban al abrir la página)
     LO.alVolverAlSitio = () => Promise.all([LO.Convocados.web(U.$("#convocados-web")).catch(() => {}), refrescarEventos().catch(() => {}),
       LO.Noti.cargar().catch(() => false).then(() => refrescarNoticias()),
-      LO.Agenda.cargarPublicos().then(ok => { if (ok) LO.Agenda.pintarCumples(U.$("#cumples-cont")); }).catch(() => {})]);
+      LO.Agenda.cargarPublicos().then(ok => { if (ok) { LO.Agenda.pintarCumples(U.$("#cumples-cont")); LO.Plantel.pintar(); } }).catch(() => {})]);
 
     // datos del héroe
     const dias = U.diasEntre(LO.CLUB.fundacion, U.hoy());
