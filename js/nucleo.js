@@ -183,7 +183,7 @@
   // configuración PÚBLICA de Firebase (la seguridad la dan las reglas de Firestore, no esta clave)
   LO.FIREBASE = { apiKey: "AIzaSyA8DcmVm4qL7fsa94nID1uanaLHVMdbVgQ", projectId: "la-oficina-fc" };
 
-  const semillaAsociado = s => ({ id: s.id, semilla: s.id, nombre: s.nombre, apodo: s.apodo || "", dorsal: s.dorsal || "", celular: "", cumple: s.cumple || "", cargo: s.cargo || "", activo: s.activo !== false, alta: LO.CLUB.fundacion });
+  const semillaAsociado = s => ({ id: s.id, semilla: s.id, nombre: s.nombre, apodo: s.apodo || "", dorsal: s.dorsal || "", celular: "", correo: "", cumple: s.cumple || "", cargo: s.cargo || "", activo: s.activo !== false, alta: LO.CLUB.fundacion });
   const semillaAsociados = () => (LO.ASOCIADOS || []).map(semillaAsociado);
 
   /* La lista oficial (LO.ASOCIADOS) puede cambiar con el tiempo. Los datos guardan la última
@@ -244,7 +244,7 @@
     if (!d || !Array.isArray(d.asociados)) return null;
     LO.migrarDatos(d);
     const semilla = new Map((LO.ASOCIADOS || []).map(x => [x.id, vistaDe(x)]));
-    const editados = d.asociados.filter(a => { const s = semilla.get(a.semilla); return !s || a.celular || CAMPOS_SEMILLA.some(k => (k === "activo" ? a.activo !== false : (a[k] || "")) !== s[k]); }).length;
+    const editados = d.asociados.filter(a => { const s = semilla.get(a.semilla); return !s || a.celular || a.correo || CAMPOS_SEMILLA.some(k => (k === "activo" ? a.activo !== false : (a[k] || "")) !== s[k]); }).length;
     const partes = [];
     if (d.jornadas.length) partes.push(`${d.jornadas.length} ${d.jornadas.length === 1 ? "jornada" : "jornadas"}`);
     if (d.rifas.length) partes.push(`${d.rifas.length} ${d.rifas.length === 1 ? "rifa" : "rifas"}`);
@@ -277,7 +277,7 @@
 
   /* ---------------- sesión (Firebase Authentication, en js/nube.js) ---------------- */
   // el módulo de la nube (y el SDK de Firebase) se descarga solo al entrar al panel
-  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=23", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
+  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=24", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
   const Auth = LO.Auth = {
     usuario() { return (LO.Nube && LO.Nube.perfil) || null; },
     esAdmin() { const u = this.usuario(); return !!u && u.rol === "admin"; },

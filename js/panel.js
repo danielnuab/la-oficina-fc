@@ -295,14 +295,14 @@
   let filtroAsoc = "", verAsoc = "activos";
   async function editarAsociado(a) {
     const nuevo = !a;
-    a = a || { nombre: "", apodo: "", dorsal: "", celular: "", cumple: "", cargo: "", activo: true, alta: U.hoy() };
+    a = a || { nombre: "", dorsal: "", celular: "", correo: "", cumple: "", cargo: "", activo: true, alta: U.hoy() };
     const md = U.cumpleMD(a.cumple);
     const res = await LO.modal({
       titulo: nuevo ? "Nuevo asociado" : "Editar asociado",
       ancho: "modal-ancho",
       html: `<form class="form-grid" onsubmit="return false">
         <label class="campo col-2"><span>Nombre completo</span><input name="nombre" required value="${esc(a.nombre)}" placeholder="Nombres y apellidos"></label>
-        <label class="campo"><span>Apodo (opcional)</span><input name="apodo" value="${esc(a.apodo)}"></label>
+        <label class="campo"><span>Correo electrónico</span><input name="correo" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(a.correo || "")}" placeholder="nombre@correo.com"></label>
         <label class="campo"><span>Dorsal</span><input name="dorsal" inputmode="numeric" maxlength="3" value="${esc(a.dorsal)}" placeholder="Ej.: 10"></label>
         <label class="campo"><span>Celular</span><input name="celular" inputmode="tel" value="${esc(a.celular)}" placeholder="9xx xxx xxx"></label>
         <div class="campo"><span>Cumpleaños</span><div class="dia-mes">
@@ -323,8 +323,10 @@
           const cd = m.querySelector("[name=cdia]").value, cm = m.querySelector("[name=cmes]").value;
           if (!!cd !== !!cm) { LO.toast("Para el cumpleaños elige el día y el mes", "error"); return false; }
           if (cd && +cd > new Date(2024, +cm, 0).getDate()) { LO.toast("Ese día no existe en ese mes", "error"); return false; }
+          const correo = m.querySelector("[name=correo]").value.trim();
+          if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo)) { LO.toast("Revisa el correo electrónico (ejemplo: nombre@gmail.com)", "error"); return false; }
         },
-        v: m => { const g = n => m.querySelector(`[name=${n}]`); return { nombre: g("nombre").value.trim(), apodo: g("apodo").value.trim(), dorsal: g("dorsal").value.trim(), celular: g("celular").value.trim(), cumple: g("cdia").value ? `${U.pad(g("cmes").value)}-${U.pad(g("cdia").value)}` : "", cargo: g("cargo").value.trim(), alta: g("alta").value || U.hoy(), activo: g("activo").checked }; }
+        v: m => { const g = n => m.querySelector(`[name=${n}]`); return { nombre: g("nombre").value.trim(), dorsal: g("dorsal").value.trim(), celular: g("celular").value.trim(), correo: g("correo").value.trim().toLowerCase(), cumple: g("cdia").value ? `${U.pad(g("cmes").value)}-${U.pad(g("cdia").value)}` : "", cargo: g("cargo").value.trim(), alta: g("alta").value || U.hoy(), activo: g("activo").checked }; }
       }]
     });
     if (!res) return;
@@ -483,7 +485,7 @@
   LO.vistas.asociados = cont => {
     const ym = U.mesActual(), js = LO.Asis.delMes(ym);
     const todos = Store.data.asociados.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
-    const lista = todos.filter(a => (verAsoc === "todos" || (verAsoc === "activos" ? a.activo : !a.activo)) && U.normal(a.nombre + " " + a.apodo + " " + a.dorsal).includes(U.normal(filtroAsoc)));
+    const lista = todos.filter(a => (verAsoc === "todos" || (verAsoc === "activos" ? a.activo : !a.activo)) && U.normal(a.nombre + " " + (a.apodo || "") + " " + (a.dorsal || "") + " " + (a.correo || "")).includes(U.normal(filtroAsoc)));
     const tarjeta = a => {
       const r = LO.Asis.resumen(a, js);
       const u = Store.data.usuarios.find(x => x.asociadoId === a.id);
@@ -497,17 +499,18 @@
           <button class="btn btn-suave btn-sm" data-editar="${a.id}">${ico("edit")}<span>Editar</span></button>
           <button class="btn btn-sm ${u ? "btn-suave" : "btn-rojo-suave"}" data-acceso="${a.id}">${ico("key")}<span>${u ? (u.rol === "admin" ? "Admin" : "Con acceso") : "Crear usuario"}</span></button>
           ${a.celular ? `<a class="btn-icono" href="https://wa.me/51${esc(a.celular.replace(/\D/g, "").slice(-9))}" target="_blank" rel="noopener" title="Escribir por WhatsApp">${ico("msg")}</a>` : ""}
+          ${a.correo ? `<a class="btn-icono" href="mailto:${esc(a.correo)}" title="Escribir a ${esc(a.correo)}">${ico("mail")}</a>` : ""}
         </div></article>`;
     };
     cont.innerHTML = `
       <div class="vista-cab"><div><p class="ceja">Plantel</p><h1>Asociados</h1></div>
         <div class="acciones-cab"><button class="btn btn-rojo" data-nuevo>${ico("plus")}<span>Nuevo asociado</span></button></div></div>
       <div class="filtros">
-        <div class="buscador">${ico("search")}<input type="search" placeholder="Buscar por nombre, apodo o dorsal" value="${esc(filtroAsoc)}" data-filtro></div>
+        <div class="buscador">${ico("search")}<input type="search" placeholder="Buscar por nombre, dorsal o correo" value="${esc(filtroAsoc)}" data-filtro></div>
         <div class="seg">${[["activos", "Activos"], ["inactivos", "Inactivos"], ["todos", "Todos"]].map(([k, t]) => `<button class="${verAsoc === k ? "on" : ""}" data-ver="${k}">${t} <small>${k === "todos" ? todos.length : todos.filter(a => k === "activos" ? a.activo : !a.activo).length}</small></button>`).join("")}</div>
       </div>
       ${lista.length ? `<div class="asociados">${lista.map(tarjeta).join("")}</div>` : `<div class="vacio">${ico("users")}<p>No hay asociados que coincidan.</p></div>`}
-      <p class="mini">La lista viene del Excel de cumpleaños del club (en rojo = inactivo). Los celulares no se cargan solos: agrégalos aquí con "Editar". Da acceso a cada asociado para que vea su asistencia y sus rifas.</p>`;
+      <p class="mini">La lista viene del Excel de cumpleaños del club (en rojo = inactivo). Los celulares y correos no se cargan solos: agrégalos aquí con "Editar" (solo los ven los administradores). Da acceso a cada asociado para que vea su asistencia y sus rifas.</p>`;
     cont.onclick = e => {
       const b = e.target.closest("[data-nuevo],[data-editar],[data-acceso],[data-ver]");
       if (!b) return;

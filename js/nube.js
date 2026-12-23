@@ -104,15 +104,16 @@ const mapearPerfil = (uid, d) => ({ id: uid, usuario: d.usuario, rol: d.rol, aso
 /* ---------- de Store.data a documentos de la nube ---------- */
 function construirDocs(d) {
   const docs = new Map();
-  const asociados = (d.asociados || []).map(a => { const { celular, ...resto } = a; return resto; });
-  const celulares = {};
-  (d.asociados || []).forEach(a => { if (a.celular) celulares[a.id] = a.celular; });
+  // celular y correo NO van en club/datos (lo leen todos los asociados): van en club/privado (solo administradores)
+  const asociados = (d.asociados || []).map(a => { const { celular, correo, ...resto } = a; return resto; });
+  const celulares = {}, correos = {};
+  (d.asociados || []).forEach(a => { if (a.celular) celulares[a.id] = a.celular; if (a.correo) correos[a.id] = a.correo; });
   const datos = { v: d.v || 2, club: d.club, asociados, semillaVista: d.semillaVista || {}, noticias: d.noticias || [] };
   // el mapa se escribe recién cuando la nube ya lo tiene (lo crea migrarSocios con lo que hay en el servidor)
   if (conMapa(partes.datos)) { datos.socios = Object.fromEntries(asociados.map(a => [a.id, a])); datos.sociosV = 1; }
   docs.set("club/datos", limpio(datos));
-  // solo administradores: celulares y la tesorería del club
-  if (privadoServidor) docs.set("club/privado", limpio({ celulares, tesoreria: d.tesoreria || { movs: [] } }));
+  // solo administradores: celulares, correos y la tesorería del club
+  if (privadoServidor) docs.set("club/privado", limpio({ celulares, correos, tesoreria: d.tesoreria || { movs: [] } }));
   // noticias del club (homenajes, comunicados): la ficha es publica, cada imagen va en su documento
   // g = fotos del álbum [{i, r (ancho/alto), t (hora)}] y gp = la foto que se usó de portada
   docs.set("publico/noticias", limpio({ lista: (d.noticias || []).map(n => ({ id: n.id, t: n.t, d: n.d || "", tipo: n.tipo || "comunicado", fecha: n.fecha, creado: n.creado || "",
@@ -325,8 +326,8 @@ function ensamblar() {
     d.club = Object.assign(d.club || {}, partes.datos.club || {});
     d.semillaVista = partes.datos.semillaVista || {};
     d.noticias = Array.isArray(partes.datos.noticias) ? unicosPorId(limpio(partes.datos.noticias)) : [];
-    const cel = (partes.privado && partes.privado.celulares) || {};
-    const nuevos = sociosDe(partes.datos).map(a => ({ ...a, celular: cel[a.id] || "" }));
+    const cel = (partes.privado && partes.privado.celulares) || {}, cor = (partes.privado && partes.privado.correos) || {};
+    const nuevos = sociosDe(partes.datos).map(a => ({ ...a, celular: cel[a.id] || "", correo: cor[a.id] || "" }));
     const porId = new Map((d.asociados || []).map(a => [a.id, a]));
     d.asociados = nuevos.map(a => porId.has(a.id) ? reemplazarEnSitio(porId.get(a.id), a) : a);
   }
@@ -570,7 +571,7 @@ async function ofrecerImportacion() {
 N.importarLocal = d => {
   const S = Store.data;
   const semilla = new Map((LO.ASOCIADOS || []).map(s => [s.id, s]));
-  const CAMPOS = ["nombre", "apodo", "cumple", "dorsal", "cargo", "activo", "celular"];
+  const CAMPOS = ["nombre", "apodo", "cumple", "dorsal", "cargo", "activo", "celular", "correo"];
   (d.asociados || []).forEach(a => {
     const en = S.asociados.find(x => x.id === a.id || (a.semilla && x.semilla === a.semilla));
     if (!en) { S.asociados.push(a); return; }
@@ -578,7 +579,7 @@ N.importarLocal = d => {
     CAMPOS.forEach(k => {
       const orig = s ? (k === "activo" ? s.activo !== false : (s[k] || "")) : undefined;
       const val = k === "activo" ? a.activo !== false : (a[k] || "");
-      if (k === "celular" ? (val && !en.celular) : (s ? val !== orig : false)) en[k] = val; // solo lo que se editó en este equipo
+      if (k === "celular" || k === "correo" ? (val && !en[k]) : (s ? val !== orig : false)) en[k] = val; // solo lo que se editó en este equipo
     });
   });
   (d.jornadas || []).forEach(j => { if (!S.jornadas.some(x => x.id === j.id)) S.jornadas.push(j); });
