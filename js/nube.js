@@ -413,6 +413,11 @@ function escuchar() {
       if (cambio) { programarAviso(); if (N.listo) N.guardar(); } // republica cuántos números web quedan
       listaSol();
     }, err => { console.warn("solicitudes", err.code); listaSol(); }));
+    // recordatorios de pichangas: configuración, especiales, historial y estado del servicio de envíos
+    escuchas.push(onSnapshot(collection(db, "avisos"), s => {
+      N.avisos = new Map(s.docs.map(x => [x.id, x.data()])); N.avisosError = "";
+      if (LO.Avisos) LO.Avisos.alLlegar();
+    }, err => { console.warn("avisos", err.code); N.avisosError = err.code; if (LO.Avisos) LO.Avisos.alLlegar(); }));
   } else partes.perfiles.set(N.perfil.id, N.perfil);
   return Promise.all(esperas);
 }
@@ -422,7 +427,7 @@ function reiniciarEstado() {
   privadoServidor = false;
   delServidor.clear(); webAlDia = false; esperanAlDia = []; nubeNueva = false;
   partes.datos = partes.privado = null; ["jornadas", "rifas", "ventas", "perfiles", "solicitudes"].forEach(k => partes[k].clear()); partes.bitacora = [];
-  Store.data = LO.vacio();
+  Store.data = LO.vacio(); N.avisos = null; N.avisosError = "";
 }
 
 /* ---------- primera carga de un administrador ---------- */
@@ -605,6 +610,10 @@ N.noticiaBorrar = id => deleteDoc(doc(db, "publico", "noticia-" + id));
 N.albumSubir = (nid, fid, f) => setDoc(doc(db, "publico", `album-${nid}-${fid}`),
   { img: Bytes.fromUint8Array(f.img), th: Bytes.fromUint8Array(f.th), w: f.w, h: f.h, n: nid });
 N.albumBorrar = (nid, fid) => deleteDoc(doc(db, "publico", `album-${nid}-${fid}`));
+
+/* ---------- recordatorios de pichangas (avisos/): los lee el servicio de envíos del VPS ---------- */
+N.avisoGuardar = (id, datos) => setDoc(doc(db, "avisos", id), datos, { merge: true });
+N.avisoBorrar = id => deleteDoc(doc(db, "avisos", id));
 
 /* ---------- venta por la página del sorteo ---------- */
 N.comprobante = async id => { const s = await getDoc(doc(db, "comprobantes", id)); return s.exists() ? s.data().img : null; };

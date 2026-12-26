@@ -9,6 +9,8 @@ service cloud.firestore {
     function perfil() { return get(rutaPerfil()).data; }
     // la cuenta "admin" del club (su uid inicial) más cualquier perfil con rol de administrador
     function esAdmin() { return autenticado() && (request.auth.uid == "nO6qm93JpCTEj49rtACxrTmn6U13" || (esMiembro() && perfil().rol == "admin")); }
+    // cuenta del servicio de recordatorios (VPS): solo LEE los datos y contactos del club y solo ESCRIBE en avisos/
+    function esRobot() { return autenticado() && request.auth.uid == "xdzwT3E6S5WnSc0GlZXD2OBcCY42"; }
     function miAsociado() { return perfil().asociadoId; }
 
     // lo que ve cualquiera en la web: cumpleañeros activos (sin celulares)
@@ -30,14 +32,14 @@ service cloud.firestore {
             && request.resource.data.debeCambiar == false);
     }
     // datos del club: los ve todo asociado con cuenta; los cambia un administrador
-    match /club/datos { allow read: if esMiembro(); allow write: if esAdmin(); }
+    match /club/datos { allow read: if esMiembro() || esRobot(); allow write: if esAdmin(); }
     // celulares + tesoreria del club. El documento se escribe con setDoc (reemplazo completo),
     // asi que un cliente con datos incompletos puede vaciar la caja sin querer. Dos candados:
     //  1) el guardado debe traer el campo "tesoreria" (una version vieja del panel no lo mandaba);
     //  2) no puede quitar mas de un movimiento de golpe: el panel agrega (+1), edita (=) o
     //     elimina de a uno (-1), nunca borra la lista entera. Un vaciado masivo se rechaza.
     match /club/privado {
-      allow read: if esAdmin();
+      allow read: if esAdmin() || esRobot();
       allow write: if esAdmin()
         && request.resource.data.keys().hasAll(["celulares", "tesoreria"])
         && (resource == null || !("tesoreria" in resource.data)
@@ -107,6 +109,8 @@ service cloud.firestore {
         && request.resource.data.get("e", {}).size() <= 300;
       allow delete: if esAdmin();
     }
+    // recordatorios de pichangas: el panel (administradores) configura y pide; el servicio del VPS envía y anota
+    match /avisos/{id} { allow read, write: if esAdmin() || esRobot(); }
     match /bitacora/{id} {
       allow read: if esAdmin();
       allow create: if esMiembro() && request.resource.data.uid == request.auth.uid;

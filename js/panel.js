@@ -141,6 +141,7 @@
   const NAV = [
     { id: "inicio", t: "Inicio", ico: "home" },
     { id: "asistencia", t: "Asistencia", corto: "Lista", ico: "clipboard" },
+    { id: "avisos", t: "Recordatorios", corto: "Avisos", ico: "campana", admin: true },
     { id: "rifas", t: "Rifas", ico: "ticket" },
     { id: "tesoreria", t: "Tesorería", corto: "Caja", ico: "wallet", admin: true },
     { id: "noticias", t: "Noticias", corto: "Web", ico: "image", admin: true },
@@ -187,13 +188,14 @@
     if (!u) return P.login();
     if (u.debeCambiar) return cambioObligatorio(u);
     if (!LO.vistas[seccion]) seccion = "inicio";
-    if (["asociados", "ajustes", "tesoreria", "noticias"].includes(seccion) && u.rol !== "admin") seccion = "inicio";
+    if (["asociados", "ajustes", "tesoreria", "noticias", "avisos"].includes(seccion) && u.rol !== "admin") seccion = "inicio";
     if (shell !== u.id + Store.modo || !U.$("#vista")) pintarShell(u);
     const navId = SECCION_NAV[seccion] || seccion;
     U.$$("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === navId));
     // solicitudes de la página del sorteo por validar: globito en Rifas
     const pend = u.rol === "admin" && LO.VentaWeb ? LO.VentaWeb.pendientes().length : 0;
     U.$$('[data-nav="rifas"]').forEach(a => { if (pend) a.dataset.pend = pend > 9 ? "9+" : pend; else delete a.dataset.pend; });
+    if (LO.Avisos) LO.Avisos.globito();
     const vista = U.$("#vista");
     const cambio = seccion !== seccionActual || param !== paramActual;
     seccionActual = seccion; paramActual = param;
@@ -223,7 +225,7 @@
     const tarjetaJornada = `<section class="tarjeta jornada-card ${esHoy ? "hoy" : ""}">
       <div class="jc-fecha"><span>${U.DIAS[U.parse(prox).getDay()].slice(0, 3)}</span><b>${U.parse(prox).getDate()}</b><small>${U.MESES[U.parse(prox).getMonth()].slice(0, 3)}</small></div>
       <div class="jc-info"><p class="ceja">${esHoy ? "¡Hoy hay partido!" : "Próxima jornada"}</p><h3>${jProx ? LO.TIPOS[jProx.tipo].t : "Recreativo · 6 vs 6"}</h3>
-        <p class="mini">${jProx ? `${LO.Asis.presentesDe(jProx).length} presentes registrados` : "Confirma con \"APTO\" en el grupo: es un compromiso formal (norma 15)."}</p></div>
+        <p class="mini">${jProx ? `${LO.Asis.presentesDe(jProx).length} presentes registrados` : "Confirma con \"APTO\" en el grupo: es un compromiso formal (norma 15)."}</p>${admin && LO.Avisos ? LO.Avisos.lineaInicio(prox) : ""}</div>
       ${admin ? `<button class="btn ${esHoy ? "btn-rojo" : "btn-suave"}" data-lista="${prox}">${ico("clipboard")}<span>Pasar lista</span></button>` : ""}
     </section>`;
 

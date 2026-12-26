@@ -167,6 +167,10 @@
     ban: '<circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/>',
     subir: '<path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
     bajar: '<path d="m3 7 6 6 4-4 8 8"/><path d="M21 10v7h-7"/>',
+    campana: '<path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/>',
+    pin: '<path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0-6 0"/><path d="M17.657 16.657 13.414 20.9a2 2 0 0 1-2.827 0l-4.244-4.243a8 8 0 1 1 11.314 0"/>',
+    enviar: '<path d="M10 14 21 3M21 3l-6.5 18a.55.55 0 0 1-1 0L10 14l-7-3.5a.55.55 0 0 1 0-1z"/>',
+    pausa: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
     image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
     fotos: '<rect x="7" y="3" width="14" height="14" rx="2"/><path d="M17 21H5a2 2 0 0 1-2-2V7"/><circle cx="12" cy="8" r="1.4"/><path d="m21 13.5-3.5-3.5L11 16.5"/>',
     izq: '<path d="m15 18-6-6 6-6"/>',
@@ -277,7 +281,7 @@
 
   /* ---------------- sesión (Firebase Authentication, en js/nube.js) ---------------- */
   // el módulo de la nube (y el SDK de Firebase) se descarga solo al entrar al panel
-  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=24", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
+  LO.nube = () => LO._nube ||= import(new URL("js/nube.js?v=25", document.baseURI).href).then(m => m.listo).catch(e => { LO._nube = null; throw e; });
   const Auth = LO.Auth = {
     usuario() { return (LO.Nube && LO.Nube.perfil) || null; },
     esAdmin() { const u = this.usuario(); return !!u && u.rol === "admin"; },

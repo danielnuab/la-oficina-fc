@@ -10,3 +10,6 @@ _modelos/
 # Logos originales de patrocinadores (se publican las versiones de assets/patrocinadores)
 /Patrocinadores/
 /Uniforme/
+
+# Servicio de recordatorios (corre en el VPS, no en la web)
+/_servidor/
