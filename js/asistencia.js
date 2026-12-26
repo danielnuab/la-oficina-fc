@@ -87,11 +87,11 @@
       if (r.ausencias >= 3) limite.push({ a, k: r.ausencias });
       else if (r.ausencias === 2 && ym === U.mesActual()) cerca.push({ a, k: 2 });
       js.forEach(j => {
-        if (A.estado(a, j) === "A") out.push({ n: j.tipo === "reto" ? 3 : 2, ico: "flag", a, t: `${U.nombreDe(a.nombre)} dijo "APTO" y no fue (${U.fechaCorta(j.fecha)})`, d: `Norma deportiva 15: falta ${j.tipo === "reto" ? "grave (reto oficial)" : "leve (partido recreativo)"}.` });
+        if (A.estado(a, j) === "A") out.push({ n: j.tipo === "reto" ? 3 : 2, ico: "flag", a, clase: "apto", fecha: j.fecha, reto: j.tipo === "reto", t: `${U.nombreDe(a.nombre)} dijo "APTO" y no fue (${U.fechaCorta(j.fecha)})`, d: `Norma deportiva 15: falta ${j.tipo === "reto" ? "grave (reto oficial)" : "leve (partido recreativo)"}.` });
       });
       if (r.T >= 2) tardes.push({ a, k: r.T });
       const c = A.cumpleInfo(a);
-      if (c && c.dias <= 30) out.push({ n: 0, ico: "cake", a, cumple: c, t: `Cumpleaños de ${U.nombreDe(a.nombre)}: ${U.fechaCorta(c.fecha)}`, d: `${c.ok ? "Cumple" : "Aún no cumple"} el requisito de 3 partidos previos (${Math.min(c.partidos, 3)}/3). Homenaje: lunes ${U.parse(c.lunes).getDate()} o viernes ${U.parse(c.viernes).getDate()} de ${U.MESES[U.parse(c.fecha).getMonth()]}.` });
+      if (c && c.dias <= 30) out.push({ n: 0, ico: "cake", a, clase: "cumple", cumple: c, t: `Cumpleaños de ${U.nombreDe(a.nombre)}: ${U.fechaCorta(c.fecha)}`, d: `${c.ok ? "Cumple" : "Aún no cumple"} el requisito de 3 partidos previos (${Math.min(c.partidos, 3)}/3). Homenaje: lunes ${U.parse(c.lunes).getDate()} o viernes ${U.parse(c.viernes).getDate()} de ${U.MESES[U.parse(c.fecha).getMonth()]}.` });
     });
     const regla = "Reglas de WhatsApp, motivos de salida 1: tres ausencias (continuas o discontinuas) en un mes implican el retiro del grupo, con opción a reingresar.";
     if (soloId) {
@@ -100,9 +100,9 @@
       if (tardes.length) out.push({ n: 1, ico: "clock", t: `${tardes[0].k} tardanzas en ${mes}`, d: "Los retrasos injustificados que alteran la programación son falta leve." });
     } else {
       limite.sort((x, y) => y.k - x.k); cerca.sort((x, y) => x.a.nombre.localeCompare(y.a.nombre, "es")); tardes.sort((x, y) => y.k - x.k);
-      if (limite.length) out.push({ n: 3, ico: "alert", t: `${limite.length} con 3 o más ausencias en ${mes}`, d: `${limite.map(quien).join(", ")}. ${regla}` });
-      if (cerca.length) out.push({ n: 2, ico: "alert", t: `${cerca.length} a una ausencia del límite`, d: `${cerca.map(x => U.nombreDe(x.a.nombre)).join(", ")}: llevan 2 ausencias en ${mes}.` });
-      if (tardes.length) out.push({ n: 1, ico: "clock", t: `${tardes.length} con tardanzas reiteradas`, d: `${tardes.map(quien).join(", ")}. Los retrasos injustificados que alteran la programación son falta leve.` });
+      if (limite.length) out.push({ n: 3, ico: "alert", titulo: "3 o más ausencias", gente: limite.map(x => ({ a: x.a, d: `${x.k} ausencias` })), regla, t: `${limite.length} con 3 o más ausencias en ${mes}`, d: `${limite.map(quien).join(", ")}. ${regla}` });
+      if (cerca.length) out.push({ n: 2, ico: "user", titulo: "A una ausencia del límite", gente: cerca.map(x => ({ a: x.a, d: "2 ausencias" })), regla: "Con la tercera ausencia del mes corresponde el retiro del grupo de WhatsApp, con opción a reingresar.", t: `${cerca.length} a una ausencia del límite`, d: `${cerca.map(x => U.nombreDe(x.a.nombre)).join(", ")}: llevan 2 ausencias en ${mes}.` });
+      if (tardes.length) out.push({ n: 1, ico: "clock", titulo: "Tardanzas reiteradas", gente: tardes.map(x => ({ a: x.a, d: `${x.k} tardanzas` })), regla: "Los retrasos injustificados que alteran la programación son falta leve.", t: `${tardes.length} con tardanzas reiteradas`, d: `${tardes.map(quien).join(", ")}. Los retrasos injustificados que alteran la programación son falta leve.` });
     }
     if (!soloId && ym <= U.mesActual()) {
       if (!js.some(j => j.tipo === "entreno")) out.push({ n: 1, ico: "ball", t: `Falta el entrenamiento 11 vs 11 de ${mes}`, d: "Norma deportiva 19: es obligatorio una vez al mes en el Estadio Municipal \"Ricardo Cruzalegui\"." });
@@ -112,9 +112,44 @@
     return out.sort((x, y) => y.n - x.n);
   };
 
-  A.htmlAlertas = (alertas, max = 99) => alertas.length
-    ? `<ul class="alertas">${alertas.slice(0, max).map(x => `<li class="alerta n${x.n}">${ico(x.ico)}<div><b>${esc(x.t)}</b><span>${esc(x.d)}</span></div></li>`).join("")}</ul>${alertas.length > max ? `<p class="mini centro">y ${alertas.length - max} más en Asistencia</p>` : ""}`
-    : `<div class="vacio-mini">${ico("check")}<span>Sin alertas. Todo en orden según el reglamento.</span></div>`;
+  /* Una fila por asunto: las alertas de "APTO" y los cumpleaños, que salen una por persona, se reúnen */
+  const agruparAlertas = alertas => {
+    const filas = alertas.filter(x => !x.clase);
+    const apto = alertas.filter(x => x.clase === "apto"), cumple = alertas.filter(x => x.clase === "cumple");
+    if (apto.length) {
+      const por = new Map();
+      apto.forEach(x => { if (!por.has(x.a.id)) por.set(x.a.id, { a: x.a, f: [] }); por.get(x.a.id).f.push(x); });
+      filas.push({ n: Math.max(...apto.map(x => x.n)), ico: "flag", titulo: "Dijeron \"APTO\" y no fueron",
+        gente: [...por.values()].map(g => ({ a: g.a, d: g.f.map(x => U.fechaCorta(x.fecha) + (x.reto ? " (reto)" : "")).join(" · ") })),
+        regla: "Norma deportiva 15: es falta leve en un partido recreativo y falta grave en un reto oficial." });
+    }
+    if (cumple.length) filas.push({ n: 0, ico: "cake", titulo: "Cumpleaños en 30 días",
+      gente: [...cumple].sort((x, y) => x.cumple.dias - y.cumple.dias).map(({ a, cumple: c }) => ({ a, d: `${U.fechaCorta(c.fecha)} · ${Math.min(c.partidos, 3)}/3 partidos · homenaje: lun ${U.parse(c.lunes).getDate()} o vie ${U.parse(c.viernes).getDate()}` })),
+      regla: "Para el homenaje se piden 3 partidos previos al cumpleaños." });
+    return filas.sort((x, y) => y.n - x.n);
+  };
+  const NIVEL = ["Dato", "Aviso", "Atención", "Urgente"];
+  const abiertas = new Set(); // filas desplegadas: se conservan cuando la vista se redibuja
+  document.addEventListener("toggle", e => {
+    const k = e.target.dataset && e.target.dataset.alerta;
+    if (k) abiertas[e.target.open ? "add" : "delete"](k);
+  }, true);
+
+  /* op.personal: avisos de un solo asociado, con el texto a la vista */
+  A.htmlAlertas = (alertas, op = {}) => {
+    if (!alertas.length) return `<div class="vacio-mini">${ico("check")}<span>Sin alertas. Todo en orden según el reglamento.</span></div>`;
+    const icono = x => `<span class="al-ico">${ico(x.ico)}</span>`;
+    const fila = x => {
+      if (op.personal || !x.gente) return `<li class="alerta n${x.n}"><div class="al-fila">${icono(x)}<div class="al-txt"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></div></div></li>`;
+      const g = x.gente, resto = g.length - 1;
+      return `<li class="alerta n${x.n}"><details data-alerta="${esc(x.titulo)}" ${abiertas.has(x.titulo) ? "open" : ""}>
+        <summary class="al-fila">${icono(x)}<div class="al-txt"><b>${esc(x.titulo)}</b><small class="al-previa"><span>${esc(U.nombreDe(g[0].a.nombre))}</span>${resto ? `<i>y ${resto} más</i>` : ""}</small></div>
+          <span class="al-num" title="${NIVEL[x.n]}">${g.length}<span class="solo-lector"> ${g.length === 1 ? "asociado" : "asociados"}, nivel: ${NIVEL[x.n]}</span></span>${ico("chevD")}</summary>
+        <div class="al-detalle"><ul class="al-gente">${g.map(p => `<li${p.d.length > 22 ? ' class="largo"' : ""}><span class="avatar xs">${esc(U.iniciales(p.a.nombre))}</span><div class="al-quien"><span class="al-nombre">${esc(U.nombreDe(p.a.nombre))}</span><small>${esc(p.d)}</small></div></li>`).join("")}</ul>
+          <p class="al-regla">${esc(x.regla)}</p></div></details></li>`;
+    };
+    return `<ul class="alertas">${(op.personal ? alertas : agruparAlertas(alertas)).map(fila).join("")}</ul>`;
+  };
 
   /* ---------------- vistas ---------------- */
   let mesVista = U.mesActual();
@@ -385,7 +420,7 @@
           ${calendario(mesVista, js, yo)}
         </section>
       </div>
-      <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("alert")} Mis avisos</h2></header>${A.htmlAlertas(A.alertas(mesVista, yo.id))}</section>
+      <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("alert")} Mis avisos</h2></header>${A.htmlAlertas(A.alertas(mesVista, yo.id), { personal: true })}</section>
       <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("trophy")} Los más constantes de ${U.mesLabel(mesVista).toLowerCase()}</h2></header>
         <ol class="ranking">${ranking.slice(0, 10).map((x, i) => `<li class="${x.a.id === yo.id ? "yo" : ""}"><span class="pos">${i + 1}</span><span class="avatar xs">${U.iniciales(x.a.nombre)}</span><span class="nom">${esc(U.nombreDe(x.a.nombre))}</span><span class="barra"><i style="width:${x.r.pct ?? 0}%"></i></span><b>${x.r.pct ?? 0}%</b></li>`).join("") || `<li class="mini">Aún no hay jornadas este mes.</li>`}</ol>
       </section>`;

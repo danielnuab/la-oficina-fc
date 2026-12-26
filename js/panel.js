@@ -231,7 +231,7 @@
       const asoc = Store.activos();
       const proms = asoc.map(a => LO.Asis.resumen(a, js)).filter(r => r.pct != null);
       const prom = proms.length ? Math.round(proms.reduce((s, r) => s + r.pct, 0) / proms.length) : null;
-      const alertas = LO.Asis.alertas(ym);
+      const alertas = LO.Asis.alertas(ym).filter(x => x.clase !== "cumple"); // los cumpleaños tienen su propia lista más abajo
       const cumples = asoc.map(a => ({ a, c: LO.Asis.cumpleInfo(a) })).filter(x => x.c && x.c.dias <= 45).sort((x, y) => x.c.dias - y.c.dias);
       cont.innerHTML = `${cab}
         ${LO.VentaWeb ? LO.VentaWeb.avisoInicio() : ""}
@@ -245,7 +245,7 @@
         </div>
         <div class="rejilla-2">
           <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("users")} Presentes por jornada</h2><a class="enlace" href="#/panel/asistencia">Ver todo ${ico("arrowR")}</a></header>${P.barras(LO.Asis.jornadas().filter(j => j.fecha <= U.hoy()))}</section>
-          <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("alert")} Alertas del reglamento</h2></header>${LO.Asis.htmlAlertas(alertas, 5)}</section>
+          <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("alert")} Alertas del reglamento</h2><a class="enlace" href="#/panel/asistencia">Ver todo ${ico("arrowR")}</a></header>${LO.Asis.htmlAlertas(alertas)}</section>
         </div>
         <div class="rejilla-2">
           <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("trophy")} Mejores vendedores</h2><a class="enlace" href="#/panel/rifas">Rifas ${ico("arrowR")}</a></header>${rifa ? LO.Rifa.htmlPodio(rifa) : `<div class="vacio-mini">${ico("ticket")}<span>Crea la rifa del mes desde Rifas.</span></div>`}</section>
@@ -274,7 +274,7 @@
               <a class="btn btn-rojo" href="#/panel/rifas">${ico("ticket")}<span>Abrir mi talonario</span></a></div>` : `<p class="mini">Cuando la Junta te entregue un talonario, aquí verás tu avance.</p>`}
           </section>
           <section class="tarjeta"><header class="tarjeta-cab"><h2>${ico("alert")} Mis avisos</h2></header>
-            ${yo ? LO.Asis.htmlAlertas(LO.Asis.alertas(ym, yo.id)) : ""}
+            ${yo ? LO.Asis.htmlAlertas(LO.Asis.alertas(ym, yo.id), { personal: true }) : ""}
             ${c && c.dias > 30 && c.dias <= 60 ? `<p class="mini">${ico("cake")} Tu cumpleaños es el ${U.fechaCorta(c.fecha)}. Recuerda: 3 partidos previos para el homenaje.</p>` : ""}
           </section>
         </div>
